@@ -1040,7 +1040,7 @@
       <p class="composer-hint" id="shain-draghint" style="margin:0 0 8px;">行の並び替えは左端の「⠿」をドラッグしてください（氏名・雇用区分で絞り込み中は並べ替えできません）。</p>
       <div class="sheet">
         <table>
-          <thead><tr><th></th><th>氏名</th><th>雇用区分</th><th>定時</th><th>入社日</th><th>勤務曜日</th><th>テスト参加</th><th>備考</th></tr></thead>
+          <thead><tr><th></th><th>氏名</th><th>雇用区分</th><th>定時</th><th>入社日</th><th>勤務曜日</th><th>一時停止</th><th>備考</th></tr></thead>
           <tbody id="shain-tbody"></tbody>
         </table>
         <div class="emptystate" id="shain-emptystate" hidden>条件に一致する社員がいません。</div>
@@ -1340,7 +1340,8 @@
     <span class="composer-hint">空欄＝在籍中。入力すると翌日以降、打刻漏れ系アラート等の対象から自動的に外れます。</span></div>
   <div class="composer-field"><label>勤務曜日</label><input type="text" id="m-f-workdays" placeholder="例：水,金（空欄は毎平日勤務）"></div>
   <div class="composer-field composer-check"><label><input type="checkbox" id="m-f-dokuji"> 独自ルール対象</label></div>
-  <div class="composer-field composer-check"><label><input type="checkbox" id="m-f-testsanka"> テスト参加</label></div>
+  <div class="composer-field composer-check"><label><input type="checkbox" id="m-f-teishi"> 一時停止</label></div>
+    <span class="composer-hint">⚠️ チェックすると、NFC打刻を含む全機能が即座に停止します（タブレットでタグをかざしても反応しなくなります）。長期休職・タグ紛失時などの一時的な利用停止を想定しています。</span>
   <div class="composer-field"><label>本人宛Webhook URL</label><input type="text" id="m-f-webhook" placeholder="Google ChatのWebhook URL"></div>
   <div class="composer-field"><label>NFCタグID</label>
     <select id="m-f-nfc-select"></select>
@@ -2683,7 +2684,7 @@
         '<td class="mono">' + escapeHtml(r.teijiStart || '—') + '〜' + escapeHtml(r.teijiEnd || '—') + '</td>' +
         '<td class="mono">' + escapeHtml(r.nyushaDate || '—') + '</td>' +
         '<td>' + escapeHtml(r.workDays || '毎平日') + '</td>' +
-        '<td>' + (r.isTestSanka ? '<span class="statuspill approved">対象</span>' : '—') + '</td>' +
+        '<td>' + (r.isPaused ? '<span class="statuspill denied">停止中</span>' : '—') + '</td>' +
         '<td>' + escapeHtml(r.biko || '') + '</td>';
       tbody.appendChild(tr);
     });
@@ -2745,6 +2746,7 @@
   // 手入力させることによる入力ミスを減らす（ユーザー要望）。見当たらない場合のための
   // 手入力欄も残す。実際に値が変わる時だけ保存時に確認ダイアログを出す（下記m-save参照）
   var mOriginalNfcId = '';
+  var mOriginalPaused = false; // 2026-11-30新設：一時停止フラグの変更確認用
   var NFC_RECENT_SCANS = null; // {datetime, nfcId}[]（新しい順）
   function loadNfcRecentScans_(){
     return fetch(portalApiUrl_('portalNfcRecentScans')).then(function(res){ return res.json(); })
@@ -2788,13 +2790,14 @@
     document.getElementById('m-f-taishoku').value = r ? toInputDate_(r.retirementDate) : '';
     document.getElementById('m-f-workdays').value = r ? (r.workDays || '') : '';
     document.getElementById('m-f-dokuji').checked = r ? !!r.isDokujirule : false;
-    document.getElementById('m-f-testsanka').checked = r ? !!r.isTestSanka : false;
+    document.getElementById('m-f-teishi').checked = r ? !!r.isPaused : false;
     document.getElementById('m-f-webhook').value = r ? (r.webhook || '') : '';
     document.getElementById('m-f-biko').value = r ? (r.biko || '') : '';
     // 2026-11-28新設：NFCタグIDは「最近読み取ったタグ」一覧から選ぶ方式（誤入力防止、
     // ユーザー要望）。一覧の読み込みは非同期のため、まず「現在の値のまま」だけの状態で
     // 表示し、読み込み完了後にbuildNfcSelectOptions_で選択肢を差し替える
     mOriginalNfcId = r ? (r.nfcId || '') : '';
+    mOriginalPaused = r ? !!r.isPaused : false;
     const nfcSel = document.getElementById('m-f-nfc-select');
     nfcSel.innerHTML = '<option value="__keep__">' +
       (mOriginalNfcId ? '現在の値のまま（' + escapeHtml(mOriginalNfcId) + '）' : '未登録のまま') +
@@ -2809,7 +2812,7 @@
   // ボタンを押すまで書き換えられないようにする。新規追加（openShainComposer）は元々データが
   // 空で誤って既存値を壊すリスクが無いため、この対象外（最初から編集可能）
   var M_EDITABLE_FIELD_IDS = ['m-f-name','m-f-furigana','m-f-koyou','m-f-teijistart','m-f-teijiend',
-    'm-f-nyusha','m-f-taishoku','m-f-workdays','m-f-dokuji','m-f-testsanka','m-f-webhook','m-f-biko',
+    'm-f-nyusha','m-f-taishoku','m-f-workdays','m-f-dokuji','m-f-teishi','m-f-webhook','m-f-biko',
     'm-f-nfc-select','m-f-nfc-manual'];
   function setShainEditable_(editable){
     M_EDITABLE_FIELD_IDS.forEach(function(id){ var el = document.getElementById(id); if (el) el.disabled = !editable; });
@@ -2862,6 +2865,17 @@
       );
       if (!nfcOk) return;
     }
+    // 2026-11-30新設：一時停止フラグが変わる場合（特にON＝停止にする場合）、NFC打刻を
+    // 含む全機能が止まることを最後にもう一度確認する
+    var finalPaused = document.getElementById('m-f-teishi').checked;
+    if (mEditingEmail && finalPaused !== mOriginalPaused) {
+      var teishiOk = confirm(
+        finalPaused
+          ? '一時停止をONにします。\n\nこの社員はNFC打刻を含む全機能が使えなくなります。\nよろしいですか？'
+          : '一時停止をOFFにします。\n\nこの社員は通常通りNFC打刻等が使えるようになります。\nよろしいですか？'
+      );
+      if (!teishiOk) return;
+    }
     var payload = {
       action: mEditingEmail ? 'updateShainMaster' : 'createShainMaster',
       token: idToken,
@@ -2875,7 +2889,7 @@
       retirementDate: document.getElementById('m-f-taishoku').value,
       workDays: document.getElementById('m-f-workdays').value.trim(),
       isDokujirule: document.getElementById('m-f-dokuji').checked,
-      isTestSanka: document.getElementById('m-f-testsanka').checked,
+      isPaused: document.getElementById('m-f-teishi').checked,
       webhook: document.getElementById('m-f-webhook').value.trim(),
       biko: document.getElementById('m-f-biko').value.trim(),
       nfcId: finalNfcId,
