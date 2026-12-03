@@ -142,6 +142,10 @@
      幅に留める（ディスプレイ幅が変わってもこの上限内で収まる） */
   .f.grow{flex:1; min-width:150px; max-width:220px;}
   .f.grow input, .f.grow select{width:100%;}
+  /* 2026-12-03新設：対象日の範囲検索（申請一覧・修正依頼・打刻ログ共通） */
+  .daterange{display:flex; align-items:center; gap:5px;}
+  .daterange input{min-width:124px;}
+  .daterange span{font-size:11px; color:var(--dim); font-family:var(--mono);}
   .pills{display:flex; gap:5px; flex-wrap:wrap;}
   .pill{font-size:11px; font-weight:700; padding:6px 9px; border-radius:5px; cursor:pointer; border:1px solid var(--line);
     background:var(--field); color:var(--dim); font-family:var(--mono);}
@@ -791,10 +795,8 @@
         <div class="f"><label>申請ID</label><select id="f-id"><option value="">すべて</option></select></div>
         <div class="f grow"><label>氏名</label><select id="f-name"><option value="">すべて</option></select></div>
         <div class="f"><label>種別</label><select id="f-ykbn"><option value="">すべて</option></select></div>
-        <div class="f"><label>種別・内容</label>
-          <select id="f-type"><option value="">すべて</option><option value="yukyu">有給・遅刻・早退・特別休暇</option>
-            <option value="zangyou">残業</option><option value="chokkou">直行・直帰・出張</option></select></div>
-        <div class="f"><label>対象日</label><input type="date" id="f-date"></div>
+        <div class="f"><label>対象日</label>
+          <div class="daterange"><input type="date" id="f-date-from"><span>〜</span><input type="date" id="f-date-to"></div></div>
         <div class="f"><label>状況</label>
           <div class="pills" id="f-status">
             <button class="pill" aria-pressed="true" data-status="">すべて</button>
@@ -834,7 +836,8 @@
         <div class="f"><label>内容</label><select id="fs-content"><option value="">すべて</option>
           <option>出勤時刻の修正</option><option>退勤時刻の修正</option><option>外出時刻の修正</option>
           <option>帰社時刻の修正</option><option>打刻の追加</option><option>打刻の削除</option></select></div>
-        <div class="f"><label>対象日</label><input type="date" id="fs-date"></div>
+        <div class="f"><label>対象日</label>
+          <div class="daterange"><input type="date" id="fs-date-from"><span>〜</span><input type="date" id="fs-date-to"></div></div>
         <div class="f"><label>状況</label>
           <div class="pills" id="fs-status">
             <button class="pill" aria-pressed="true" data-status="">すべて</button>
@@ -871,7 +874,8 @@
         <div class="f grow"><label>氏名</label><select id="fd-name"><option value="">すべて</option></select></div>
         <div class="f"><label>種別</label><select id="fd-type"><option value="">すべて</option>
           <option>出勤</option><option>退勤</option><option>外出</option><option>帰社</option></select></div>
-        <div class="f"><label>日付</label><input type="date" id="fd-date"></div>
+        <div class="f"><label>日付</label>
+          <div class="daterange"><input type="date" id="fd-date-from"><span>〜</span><input type="date" id="fd-date-to"></div></div>
         <div class="f"><label>&nbsp;</label><button class="refreshbtn" id="dakoku-refresh">再読み込み</button></div>
       </div>
       <p class="resultcount" id="dakoku-resultcount"></p>
@@ -1538,7 +1542,7 @@
     return GAS_URL + '?' + qs;
   }
   var ROWS = [];
-  var state = { id:'', name:'', ykbn:'', date:'', type:'', status:'', needsReview:false };
+  var state = { id:'', name:'', ykbn:'', dateFrom:'', dateTo:'', status:'', needsReview:false };
   var currentId = null;
   var busy = false;
 
@@ -1616,11 +1620,6 @@
 
   // サーバーから返ってくる生データ（COL_SHINSEIの値）を、画面表示用の形に変換する
   var CHOKKOU_TYPES = ['直行のみ', '直帰のみ', '直行・直帰'];
-  function categoryOf(r){
-    if (r.shinsei === '残業') return 'zangyou';
-    if (CHOKKOU_TYPES.indexOf(r.shinsei) !== -1) return 'chokkou';
-    return 'yukyu';
-  }
   function buildDetail(r){
     if (r.shinsei === '残業') {
       var sched = (r.startTime && r.endTime) ? (r.startTime + '〜' + r.endTime + ' 予定') : '';
@@ -1664,15 +1663,17 @@
   function matches(r){
     if (state.status && r.status !== state.status) return false;
     if (state.needsReview && !hasNeedsReview_(r)) return false;
-    if (state.type && categoryOf(r) !== state.type) return false;
     if (state.id && r.appId !== state.id) return false;
     if (state.name && r.name !== state.name) return false;
     if (state.ykbn && r.yukyuKbn !== state.ykbn) return false;
-    if (state.date) {
-      var d = normDate(state.date);
+    // 2026-12-03変更：単一の対象日との「含む/含まない」判定から、検索期間（from〜to）と
+    // 申請期間（taishouDate〜taishouDateEnd）が重なるかどうかの判定に変更（期間検索対応）
+    if (state.dateFrom || state.dateTo) {
       var start = normDate(r.taishouDate);
       var end = normDate(r.taishouDateEnd) || start;
-      if (!start || d < start || d > end) return false;
+      if (!start) return false;
+      if (state.dateFrom && end < normDate(state.dateFrom)) return false;
+      if (state.dateTo && start > normDate(state.dateTo)) return false;
     }
     return true;
   }
@@ -1752,8 +1753,8 @@
   document.getElementById('f-id').addEventListener('change', function(e){ state.id = e.target.value; render(); });
   document.getElementById('f-name').addEventListener('change', function(e){ state.name = e.target.value; render(); });
   document.getElementById('f-ykbn').addEventListener('change', function(e){ state.ykbn = e.target.value; render(); });
-  document.getElementById('f-date').addEventListener('change', function(e){ state.date = e.target.value; render(); });
-  document.getElementById('f-type').addEventListener('change', function(e){ state.type = e.target.value; render(); });
+  document.getElementById('f-date-from').addEventListener('change', function(e){ state.dateFrom = e.target.value; render(); });
+  document.getElementById('f-date-to').addEventListener('change', function(e){ state.dateTo = e.target.value; render(); });
   document.getElementById('f-status').addEventListener('click', function(e){
     var btn = e.target.closest('.pill'); if (!btn) return;
     document.querySelectorAll('#f-status .pill').forEach(function(b){ b.setAttribute('aria-pressed','false'); });
@@ -1970,25 +1971,27 @@
   // ナビを直接クリックしてタブを開いた時に、前回ジャンプ時の絞り込みが残らないよう初期状態へ戻す
   function resetTabFilter(tab){
     if (tab === 'shinsei') {
-      state.id = ''; state.name = ''; state.ykbn = ''; state.date = ''; state.type = ''; state.status = ''; state.needsReview = false;
+      state.id = ''; state.name = ''; state.ykbn = ''; state.dateFrom = ''; state.dateTo = ''; state.status = ''; state.needsReview = false;
       document.getElementById('f-id').value = '';
       document.getElementById('f-ykbn').value = '';
-      document.getElementById('f-type').value = '';
-      document.getElementById('f-date').value = '';
+      document.getElementById('f-date-from').value = '';
+      document.getElementById('f-date-to').value = '';
       document.querySelectorAll('#f-status .pill').forEach(function(b){ b.setAttribute('aria-pressed', b.dataset.status === '' ? 'true' : 'false'); });
       document.querySelectorAll('#f-needsreview .pill').forEach(function(b){ b.setAttribute('aria-pressed', b.dataset.val === '' ? 'true' : 'false'); });
       if (ROWS.length) { populateFilterDropdowns(); render(); }
     } else if (tab === 'shusei') {
-      sState.name = ''; sState.content = ''; sState.date = ''; sState.status = ''; sState.unresolved = false;
+      sState.name = ''; sState.content = ''; sState.dateFrom = ''; sState.dateTo = ''; sState.status = ''; sState.unresolved = false;
       document.getElementById('fs-content').value = '';
-      document.getElementById('fs-date').value = '';
+      document.getElementById('fs-date-from').value = '';
+      document.getElementById('fs-date-to').value = '';
       document.querySelectorAll('#fs-status .pill').forEach(function(b){ b.setAttribute('aria-pressed', b.dataset.status === '' ? 'true' : 'false'); });
       document.querySelectorAll('#fs-unresolved .pill').forEach(function(b){ b.setAttribute('aria-pressed', b.dataset.val === '' ? 'true' : 'false'); });
       if (SHUSEI_ROWS.length) { populateShuseiDropdown(); renderShusei(); }
     } else if (tab === 'dakoku') {
-      dState.name = ''; dState.type = ''; dState.date = '';
+      dState.name = ''; dState.type = ''; dState.dateFrom = ''; dState.dateTo = '';
       document.getElementById('fd-type').value = '';
-      document.getElementById('fd-date').value = '';
+      document.getElementById('fd-date-from').value = '';
+      document.getElementById('fd-date-to').value = '';
       if (DAKOKU_ROWS.length) { populateDakokuDropdown(); renderDakoku(); }
     } else if (tab === 'shuukei') {
       zState.name = '';
@@ -2082,7 +2085,12 @@
       populateShuseiDropdown(); renderShusei();
     } else if (tab === 'dakoku') {
       dState.name = name;
-      if (opts.date) { dState.date = opts.date; document.getElementById('fd-date').value = opts.date; }
+      // 深リンク・ドリルダウンからの単一日付指定は、期間検索の「同じ日から同じ日まで」として扱う
+      if (opts.date) {
+        dState.dateFrom = opts.date; dState.dateTo = opts.date;
+        document.getElementById('fd-date-from').value = opts.date;
+        document.getElementById('fd-date-to').value = opts.date;
+      }
       populateDakokuDropdown(); renderDakoku();
     } else if (tab === 'shuukei') {
       zState.name = name; populateZangyouDropdown(); renderZangyou();
@@ -2112,12 +2120,16 @@
 
   // ── 打刻ログ（簡易検索。打刻確認シートの月次異常表示を置き換えるものではない） ──
   var DAKOKU_ROWS = [];
-  var dState = { name:'', type:'', date:'' };
+  var dState = { name:'', type:'', dateFrom:'', dateTo:'' };
 
   function dMatches(r){
     if (dState.name && r.name !== dState.name) return false;
     if (dState.type && r.dakokuType !== dState.type) return false;
-    if (dState.date && normDate(r.dakokuDateTime).indexOf(normDate(dState.date)) !== 0) return false;
+    if (dState.dateFrom || dState.dateTo) {
+      var d = normDate(r.dakokuDateTime).slice(0, 8); // 日時文字列の先頭8桁（日付部分）だけ見る
+      if (dState.dateFrom && d < normDate(dState.dateFrom)) return false;
+      if (dState.dateTo && d > normDate(dState.dateTo)) return false;
+    }
     return true;
   }
 
@@ -2153,7 +2165,8 @@
 
   document.getElementById('fd-name').addEventListener('change', function(e){ dState.name = e.target.value; renderDakoku(); });
   document.getElementById('fd-type').addEventListener('change', function(e){ dState.type = e.target.value; renderDakoku(); });
-  document.getElementById('fd-date').addEventListener('change', function(e){ dState.date = e.target.value; renderDakoku(); });
+  document.getElementById('fd-date-from').addEventListener('change', function(e){ dState.dateFrom = e.target.value; renderDakoku(); });
+  document.getElementById('fd-date-to').addEventListener('change', function(e){ dState.dateTo = e.target.value; renderDakoku(); });
   document.getElementById('dakoku-refresh').addEventListener('click', function(){ loadDakokuList(); });
 
   // quiet=true：60秒おきの裏側の定期自動更新から呼ばれる（打刻は日中ずっと発生するため）
@@ -2172,7 +2185,7 @@
 
   // ── 修正依頼（申請一覧と同じ承認/否認/差し戻しの仕組み） ──
   var SHUSEI_ROWS = [];
-  var sState = { name:'', content:'', date:'', status:'', unresolved:false };
+  var sState = { name:'', content:'', dateFrom:'', dateTo:'', status:'', unresolved:false };
   var sCurrentId = null;
 
   function buildShuseiDetail(r){ return r.content + (r.addType ? '（' + r.addType + '）' : ''); }
@@ -2200,7 +2213,12 @@
     if (sState.unresolved && !isUnresolved_(r)) return false;
     if (sState.content && r.content !== sState.content) return false;
     if (sState.name && r.name !== sState.name) return false;
-    if (sState.date && normDate(r.taishouDate).indexOf(normDate(sState.date)) !== 0) return false;
+    if (sState.dateFrom || sState.dateTo) {
+      var d = normDate(r.taishouDate);
+      if (!d) return false;
+      if (sState.dateFrom && d < normDate(sState.dateFrom)) return false;
+      if (sState.dateTo && d > normDate(sState.dateTo)) return false;
+    }
     return true;
   }
 
@@ -2367,7 +2385,8 @@
 
   document.getElementById('fs-name').addEventListener('change', function(e){ sState.name = e.target.value; renderShusei(); });
   document.getElementById('fs-content').addEventListener('change', function(e){ sState.content = e.target.value; renderShusei(); });
-  document.getElementById('fs-date').addEventListener('change', function(e){ sState.date = e.target.value; renderShusei(); });
+  document.getElementById('fs-date-from').addEventListener('change', function(e){ sState.dateFrom = e.target.value; renderShusei(); });
+  document.getElementById('fs-date-to').addEventListener('change', function(e){ sState.dateTo = e.target.value; renderShusei(); });
   document.getElementById('fs-status').addEventListener('click', function(e){
     var btn = e.target.closest('.pill'); if (!btn) return;
     document.querySelectorAll('#fs-status .pill').forEach(function(b){ b.setAttribute('aria-pressed','false'); });
