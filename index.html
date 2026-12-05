@@ -3968,7 +3968,7 @@
               '<td>' + escapeHtml(r.shubetsu) + '</td>' +
               '<td>' + escapeHtml(r.kikkake) + '</td>' +
               '<td class="mono" style="' + sign + 'font-weight:700;">' + escapeHtml(r.zougen) + '</td>' +
-              '<td class="mono">' + fmtDay_(r.before) + ' → ' + fmtDay_(r.after) + '</td>' +
+              '<td class="mono">' + (r.shubetsu === '介護休暇' ? (fmtHour_(r.before) + ' → ' + fmtHour_(r.after)) : (fmtDay_(r.before) + ' → ' + fmtDay_(r.after))) + '</td>' +
               '<td class="mono">' + escapeHtml(r.appId || '—') + '</td>' +
             '</tr>';
           }).join('');
