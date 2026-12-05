@@ -1856,7 +1856,12 @@
   document.getElementById('f-id').addEventListener('change', function(e){ state.id = e.target.value; render(); });
   document.getElementById('f-name').addEventListener('change', function(e){ state.name = e.target.value; render(); });
   document.getElementById('f-ykbn').addEventListener('change', function(e){ state.ykbn = e.target.value; render(); });
-  document.getElementById('f-date-from').addEventListener('change', function(e){ state.dateFrom = e.target.value; render(); });
+  document.getElementById('f-date-from').addEventListener('change', function(e){
+    state.dateFrom = e.target.value;
+    var toEl = document.getElementById('f-date-to');
+    if (e.target.value && !toEl.value) { toEl.value = e.target.value; state.dateTo = e.target.value; }
+    render();
+  });
   document.getElementById('f-date-to').addEventListener('change', function(e){ state.dateTo = e.target.value; render(); });
   document.getElementById('f-status').addEventListener('click', function(e){
     var btn = e.target.closest('.pill'); if (!btn) return;
@@ -2457,7 +2462,12 @@
 
   document.getElementById('fd-name').addEventListener('change', function(e){ dState.name = e.target.value; renderDakoku(); });
   document.getElementById('fd-type').addEventListener('change', function(e){ dState.type = e.target.value; renderDakoku(); });
-  document.getElementById('fd-date-from').addEventListener('change', function(e){ dState.dateFrom = e.target.value; renderDakoku(); });
+  document.getElementById('fd-date-from').addEventListener('change', function(e){
+    dState.dateFrom = e.target.value;
+    var toEl = document.getElementById('fd-date-to');
+    if (e.target.value && !toEl.value) { toEl.value = e.target.value; dState.dateTo = e.target.value; }
+    renderDakoku();
+  });
   document.getElementById('fd-date-to').addEventListener('change', function(e){ dState.dateTo = e.target.value; renderDakoku(); });
   document.getElementById('dakoku-refresh').addEventListener('click', function(){ loadDakokuList(); });
 
@@ -2677,7 +2687,12 @@
 
   document.getElementById('fs-name').addEventListener('change', function(e){ sState.name = e.target.value; renderShusei(); });
   document.getElementById('fs-content').addEventListener('change', function(e){ sState.content = e.target.value; renderShusei(); });
-  document.getElementById('fs-date-from').addEventListener('change', function(e){ sState.dateFrom = e.target.value; renderShusei(); });
+  document.getElementById('fs-date-from').addEventListener('change', function(e){
+    sState.dateFrom = e.target.value;
+    var toEl = document.getElementById('fs-date-to');
+    if (e.target.value && !toEl.value) { toEl.value = e.target.value; sState.dateTo = e.target.value; }
+    renderShusei();
+  });
   document.getElementById('fs-date-to').addEventListener('change', function(e){ sState.dateTo = e.target.value; renderShusei(); });
   document.getElementById('fs-status').addEventListener('click', function(e){
     var btn = e.target.closest('.pill'); if (!btn) return;
