@@ -320,6 +320,21 @@
   .drawer-actions .stop{background:var(--field); color:var(--denied); border-color:var(--denied);}
   .drawer-actions .back{background:var(--field); color:var(--pending); border-color:var(--pending);}
 
+  /* ── 確認モーダル（window.confirmの代替、2026-12-05新設） ── */
+  .ask-backdrop{position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:39; opacity:0; pointer-events:none;
+    transition:opacity .15s ease;}
+  .ask-backdrop.open{opacity:1; pointer-events:auto;}
+  .ask-modal{position:fixed; top:50%; left:50%; transform:translate(-50%,-50%) scale(.96); background:var(--panel);
+    border:1px solid var(--line); border-radius:10px; padding:22px 24px; z-index:40; width:min(420px, 90vw);
+    box-shadow:0 14px 44px rgba(0,0,0,.28); opacity:0; pointer-events:none; transition:opacity .15s ease, transform .15s ease;}
+  .ask-modal.open{opacity:1; pointer-events:auto; transform:translate(-50%,-50%) scale(1);}
+  .ask-msg{font-size:13.5px; line-height:1.75; color:var(--ink); white-space:pre-wrap; margin:0 0 18px;}
+  .ask-btns{display:flex; justify-content:flex-end; gap:8px;}
+  .ask-btns button{font-family:var(--body); font-size:12.5px; font-weight:700; padding:9px 17px; border-radius:7px;
+    border:1px solid var(--line); cursor:pointer;}
+  .ask-ok{background:var(--rail); color:var(--rail-ink); border-color:var(--rail);}
+  .ask-cancel{background:var(--field); color:var(--dim);}
+
   /* ── 月次集計・36協定 ── */
   td.warn-bad{color:var(--denied); font-weight:700;}
   td.warn-caution{color:var(--pending); font-weight:700;}
@@ -1520,6 +1535,15 @@
 <div class="toast" id="toast"></div>
 <div class="loadingbar" id="loadingbar"><div class="bar"></div></div>
 
+<div class="ask-backdrop" id="ask-backdrop"></div>
+<div class="ask-modal" id="ask-modal" role="alertdialog" aria-modal="true" aria-hidden="true">
+  <p class="ask-msg" id="ask-msg"></p>
+  <div class="ask-btns">
+    <button type="button" class="ask-cancel" id="ask-cancel"></button>
+    <button type="button" class="ask-ok" id="ask-ok"></button>
+  </div>
+</div>
+
 <script>
 (function(){
   var GAS_URL = 'https://script.google.com/a/macros/nishikaru.co.jp/s/AKfycbzht6wuAjcOKeiGL20sHIEE1ip10b7haJfb5lFNahg7XN-ZBKZtwhxE3sfPhydCA21xYg/exec';
@@ -1896,11 +1920,11 @@
       });
   }
   // 2026-10-21新設：「要確認」バッジの解除（承認状況は変更しない、別軸の確認済みフラグ）
-  function doClearReview(id){
+  async function doClearReview(id){
     if (busy) return;
     if (isPastYearView) { showToast('過去の年度は閲覧専用です。', true); return; }
     var r = ROWS.find(function(x){ return x.appId === id; }); if (!r) return;
-    if (!confirm('「要確認」を解除しますか？（承認状況は変更されません）')) return;
+    if (!await ask('「要確認」を解除しますか？（承認状況は変更されません）')) return;
     busy = true;
     setButtonsDisabled(true);
     fetch(GAS_URL, {
@@ -1943,6 +1967,39 @@
     t.classList.toggle('err', !!isErr);
     t.classList.add('show');
     clearTimeout(toastTimer); toastTimer = setTimeout(function(){ t.classList.remove('show'); }, 3600);
+  }
+
+  // 2026-12-05新設：window.confirmの代替。Promiseでtrue/falseを返す（QMSポータルのask()と同じ考え方）
+  function ask(msg, okLabel, cancelLabel){
+    var backdrop = document.getElementById('ask-backdrop');
+    var modal = document.getElementById('ask-modal');
+    var okBtn = document.getElementById('ask-ok');
+    var cancelBtn = document.getElementById('ask-cancel');
+    document.getElementById('ask-msg').textContent = msg;
+    okBtn.textContent = okLabel || 'OK';
+    cancelBtn.textContent = cancelLabel || 'キャンセル';
+    return new Promise(function(resolve){
+      function cleanup(result){
+        backdrop.classList.remove('open');
+        modal.classList.remove('open');
+        modal.setAttribute('aria-hidden', 'true');
+        okBtn.removeEventListener('click', onOk);
+        cancelBtn.removeEventListener('click', onCancel);
+        backdrop.removeEventListener('click', onCancel);
+        document.removeEventListener('keydown', onKeydown);
+        resolve(result);
+      }
+      function onOk(){ cleanup(true); }
+      function onCancel(){ cleanup(false); }
+      function onKeydown(e){ if (e.key === 'Escape') cleanup(false); else if (e.key === 'Enter') cleanup(true); }
+      okBtn.addEventListener('click', onOk);
+      cancelBtn.addEventListener('click', onCancel);
+      backdrop.addEventListener('click', onCancel);
+      document.addEventListener('keydown', onKeydown);
+      backdrop.classList.add('open');
+      modal.classList.add('open');
+      modal.setAttribute('aria-hidden', 'false');
+    });
   }
 
   var shinseiLoaded = false, dakokuLoaded = false, shuseiLoaded = false, zangyouLoaded = false, shainLoaded = false, yukyuLoaded = false, tokubetsuLoaded = false, dengonLoaded = false, gesshuLoaded = false, shuubetsuLoaded = false, dakokukakuninLoaded = false;
@@ -2679,11 +2736,11 @@
 
   // 2026-10-28新設：修正依頼の「要確認」バッジ解除（申請一覧のdoClearReviewと同じ考え方。
   // 自動処理結果の文言・承認状況自体は変更しない、表示上のフラグのみ）
-  function doMarkShuseiResolved(id){
+  async function doMarkShuseiResolved(id){
     if (busy) return;
     if (isPastYearView) { showToast('過去の年度は閲覧専用です。', true); return; }
     var r = SHUSEI_ROWS.find(function(x){ return x.appId === id; }); if (!r) return;
-    if (!confirm('打刻ログの直接修正は済んでいますか？\n「要確認」を解除して対応済みにします。')) return;
+    if (!await ask('打刻ログの直接修正は済んでいますか？\n「要確認」を解除して対応済みにします。')) return;
     busy = true;
     setButtonsDisabled(true);
     fetch(GAS_URL, {
@@ -2706,10 +2763,10 @@
   // 2026-11-16新設：ホーム画面「対応が必要な一覧」の「申請なし◯◯」のうち、申請の有無では
   // 自動解消しない仕様のもの（全休申請ありなのに出勤、等）を手動で消す。doMarkShuseiResolvedと
   // 同じ考え方（打刻ログの備考欄自体は変更せず、表示上のフラグだけを立てる）
-  function doMarkNashiResolved(logId, name, dateStr){
+  async function doMarkNashiResolved(logId, name, dateStr){
     if (busy) return;
     if (isPastYearView) { showToast('過去の年度は閲覧専用です。', true); return; }
-    if (!confirm(dateStr + 'の' + name + 'さんの一覧項目を、対応済みとして消しますか？\n（実態を確認・是正済みの場合のみ押してください。打刻ログの備考欄自体は変更されません）')) return;
+    if (!await ask(dateStr + 'の' + name + 'さんの一覧項目を、対応済みとして消しますか？\n（実態を確認・是正済みの場合のみ押してください。打刻ログの備考欄自体は変更されません）')) return;
     busy = true;
     setButtonsDisabled(true);
     fetch(GAS_URL, {
@@ -3097,7 +3154,7 @@
   document.getElementById('shain-new').addEventListener('click', openShainComposer);
 
   var mSaving = false;
-  document.getElementById('m-save').addEventListener('click', function(){
+  document.getElementById('m-save').addEventListener('click', async function(){
     if (mSaving) return;
     if (isPastYearView) { showToast('過去の年度は閲覧専用です。', true); return; }
     var email = document.getElementById('m-f-email').value.trim();
@@ -3108,7 +3165,7 @@
     // タグを割り当てたり読み間違えたりしていないか、最後にもう一度確認する
     var finalNfcId = resolveNfcIdFromForm_();
     if (mEditingEmail && finalNfcId !== mOriginalNfcId) {
-      var nfcOk = confirm(
+      var nfcOk = await ask(
         'NFCタグIDを変更します。\n\n' +
         '変更前：' + (mOriginalNfcId || '（未登録）') + '\n' +
         '変更後：' + (finalNfcId || '（未登録）') + '\n\n' +
@@ -3120,7 +3177,7 @@
     // 含む全機能が止まることを最後にもう一度確認する
     var finalPaused = document.getElementById('m-f-teishi').checked;
     if (mEditingEmail && finalPaused !== mOriginalPaused) {
-      var teishiOk = confirm(
+      var teishiOk = await ask(
         finalPaused
           ? '一時停止をONにします。\n\nこの社員はNFC打刻を含む全機能が使えなくなります。\nよろしいですか？'
           : '一時停止をOFFにします。\n\nこの社員は通常通りNFC打刻等が使えるようになります。\nよろしいですか？'
@@ -4367,14 +4424,14 @@
       .finally(function(){ if (btn) btn.disabled = false; });
   }
 
-  document.getElementById('admin-refresh-btn').addEventListener('click', function(){
-    if (!confirm('打刻確認・週別実働・月次集計を今すぐ最新データで再計算します。よろしいですか？')) return;
+  document.getElementById('admin-refresh-btn').addEventListener('click', async function(){
+    if (!await ask('打刻確認・週別実働・月次集計を今すぐ最新データで再計算します。よろしいですか？')) return;
     postAdminAction_('portalRefreshCurrentPeriod', null, this);
   });
-  document.getElementById('admin-regen-btn').addEventListener('click', function(){
+  document.getElementById('admin-regen-btn').addEventListener('click', async function(){
     var label = document.getElementById('admin-regen-label').value;
     if (!label) { showToast('対象の期間がありません。', true); return; }
-    if (!confirm(label + ' の期間を再計算します。よろしいですか？')) return;
+    if (!await ask(label + ' の期間を再計算します。よろしいですか？')) return;
     postAdminAction_('portalRegeneratePastPeriod', { label: label }, this);
   });
 
