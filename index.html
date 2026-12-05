@@ -659,6 +659,47 @@
     .homefeedcard{flex-basis:100%;}
     .watchcol{flex:1 1 100%;}
   }
+
+  /* ── 休暇カレンダー（2026-12-05新設） ──
+     紙のホワイトボードの代替。否認・残業・直行直帰を除く申請（休み・遅刻・早退・特別休暇等）を
+     月間カレンダーで表示する。データは申請一覧タブと同じmode=portalShinseiList（ROWS）を
+     流用するため、GAS側の変更は不要（loadShinseiListの成功時にrenderCalendar_も呼ぶだけ）。
+     日付クリックではなくチップ（1件ずつ）を直接クリックすると、申請一覧と同じ共有ドロワー
+     （openDrawer）が開き、そのまま承認・否認もできる */
+  .cal-monthnav{display:flex; align-items:center; gap:8px; background:var(--panel); border:1px solid var(--line); border-radius:8px; padding:6px 8px;}
+  .cal-monthnav button{width:26px; height:26px; border-radius:5px; border:1px solid var(--line); background:var(--field); color:var(--ink);
+    font-size:13px; cursor:pointer; font-family:var(--mono);}
+  .cal-monthnav .ym{font-family:var(--mono); font-weight:700; font-size:14.5px; min-width:92px; text-align:center;}
+  .cal-legend{display:flex; align-items:center; gap:16px; flex-wrap:wrap; margin:0 0 14px; font-size:11.5px; color:var(--dim);}
+  .cal-lgtitle{font-family:var(--mono); font-size:10.5px; font-weight:700; color:var(--ink);}
+  .cal-lgitem{display:flex; align-items:center; gap:6px;}
+  .cal-lgdot{width:11px; height:11px; border-radius:3px; display:inline-block; background:var(--field); border:2px solid;}
+  .cal-lgnote{margin-left:auto; font-family:var(--mono); font-size:10.5px;}
+  .cal-wrap{overflow-x:auto; background:var(--bg);}
+  .cal-grid{display:grid; grid-template-columns:repeat(7, minmax(126px, 1fr)); gap:9px; min-width:900px;}
+  .cal-dow{font-family:var(--mono); font-size:10.5px; font-weight:700; color:var(--dim); text-align:center; padding:4px 0 10px; letter-spacing:.08em;}
+  .cal-dow.sat{color:#2E5C8A;} .cal-dow.sun{color:#B23A2E;}
+  .cal-daycell{min-height:128px; background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:9px;
+    display:flex; flex-direction:column; gap:6px; box-shadow:0 1px 2px rgba(30,28,22,.05);}
+  .cal-daycell.sat{background:#EAF1F8;} .cal-daycell.sun{background:#FAEAEA;}
+  .cal-daycell.other{opacity:.3; box-shadow:none;}
+  .cal-numrow{display:grid; grid-template-columns:1fr auto 1fr; align-items:center;}
+  .cal-dnum{grid-column:2; justify-self:center; font-family:var(--mono); font-size:12px; font-weight:700; width:23px; height:23px;
+    border-radius:50%; display:flex; align-items:center; justify-content:center; background:var(--field); border:1px solid var(--line);}
+  .cal-dnum.today{background:var(--rail-accent); color:#2A1D05; border-color:var(--rail-accent);}
+  .cal-numrow .cnt{grid-column:3; justify-self:end; font-family:var(--mono); font-size:9.5px; color:var(--dim);}
+  .cal-chiprow{display:flex; flex-direction:column; gap:4px; overflow:hidden;}
+  .cal-chip{display:flex; align-items:baseline; gap:6px; padding:1px 0 1px 7px; font-size:10.6px;
+    border:none; border-left:3px solid transparent; border-radius:0 4px 4px 0; cursor:pointer; background:none;
+    width:100%; text-align:left; font-family:var(--body);}
+  .cal-chip:hover{background:var(--field);}
+  .cal-chip .nm{font-weight:700; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; flex:1 1 auto; min-width:0;}
+  .cal-chip .tm{font-family:var(--mono); font-size:9px; color:var(--dim); flex:0 0 auto;}
+  .cal-chip.pending{border-color:var(--pending); color:var(--pending);}
+  .cal-chip.provisional{border-color:var(--provisional); color:var(--provisional);}
+  .cal-chip.approved{border-color:var(--approved); color:var(--ink);}
+  .cal-more{font-family:var(--mono); font-size:9.5px; color:var(--dim); padding-left:9px; cursor:pointer; background:none; border:none;
+    text-align:left; text-decoration:underline; text-underline-offset:2px;}
 </style>
 </head>
 <body>
@@ -697,6 +738,7 @@
       <button data-nav="dakoku"><span class="ic">🕒</span><span class="label">打刻ログ</span></button>
       <button data-nav="shuukei"><span class="ic">📊</span><span class="label">36協定</span></button>
       <button data-nav="yukyu"><span class="ic">🏖️</span><span class="label">有給管理</span></button>
+      <button data-nav="calendar"><span class="ic">🧳</span><span class="label">休暇カレンダー</span></button>
       <button data-nav="tokubetsu"><span class="ic">🎗️</span><span class="label">特別休暇管理</span></button>
       <button data-nav="dengon"><span class="ic">💬</span><span class="label">伝言板</span></button>
       <button data-nav="gesshu"><span class="ic">🧮</span><span class="label">月次集計</span></button>
@@ -919,6 +961,35 @@
       </div>
     </div>
 
+    <div id="page-calendar" hidden>
+      <div class="pagehead"><h1>休暇カレンダー</h1><span class="sub">LEAVE-CALENDAR / MONTH VIEW</span></div>
+      <div class="filterbar">
+        <div class="cal-monthnav">
+          <button id="cal-prev">‹</button>
+          <span class="ym" id="cal-ymlabel">—</span>
+          <button id="cal-next">›</button>
+        </div>
+        <button class="refreshbtn" id="cal-today">今月</button>
+        <div class="f"><label>&nbsp;</label>
+          <div class="pills" id="cal-pending">
+            <button class="pill" aria-pressed="false" data-val="1">⚠ 承認待ちのみ<span id="cal-pending-n"></span></button>
+          </div></div>
+        <div class="f grow"><label>氏名</label><select id="cal-name"><option value="">すべて</option></select></div>
+        <div class="f"><label>&nbsp;</label><button class="refreshbtn" id="cal-refresh">再読み込み</button></div>
+      </div>
+      <div class="cal-legend">
+        <span class="cal-lgtitle">状況</span>
+        <span class="cal-lgitem"><span class="cal-lgdot" style="border-color:var(--pending);"></span>承認待ち</span>
+        <span class="cal-lgitem"><span class="cal-lgdot" style="border-color:var(--provisional);"></span>仮承認</span>
+        <span class="cal-lgitem"><span class="cal-lgdot" style="border-color:var(--approved);"></span>承認済</span>
+        <span class="cal-lgnote">名前をクリックすると詳細・承認操作ができます（否認された申請・残業・直行直帰は対象外）</span>
+      </div>
+      <div class="cal-wrap">
+        <div class="cal-grid" id="cal-grid"></div>
+      </div>
+      <div class="emptystate" id="cal-emptystate" hidden>この月は対象の申請がありません。</div>
+    </div>
+
     <div id="page-tokubetsu" hidden>
       <div class="pagehead"><h1>特別休暇管理</h1><span class="sub">TOKUBETSU-KANRI / SPECIAL LEAVE</span></div>
       <div class="filterbar">
@@ -1098,6 +1169,7 @@
                 <tr><td>🕒 打刻ログ</td><td class="txtleft">全社員の生の打刻記録（出勤・退勤・外出・帰社）を検索する</td><td>閲覧専用</td></tr>
                 <tr><td>📊 36協定</td><td class="txtleft">年間残業累計・36協定の残り・複数月平均などを社員ごとに確認する</td><td>閲覧専用</td></tr>
                 <tr><td>🏖️ 有給管理</td><td class="txtleft">通常有給・積立有給の残日数・消化日数を確認する。新規社員追加直後は今年度付与日数・通常有給残日数・積立有給繰越残の3項目だけ手入力できる</td><td>閲覧＋一部編集</td></tr>
+                <tr><td>🧳 休暇カレンダー</td><td class="txtleft">社員の休み・遅刻・早退・特別休暇等を月間カレンダーで一覧確認する（残業・直行直帰・否認された申請は対象外）。名前をクリックすると申請一覧と同じ詳細・承認操作ができる</td><td>閲覧＋承認操作</td></tr>
                 <tr><td>🎗️ 特別休暇管理</td><td class="txtleft">慶弔・傷病等特別休暇・積立有給の申請ごとの消化状況を確認する。備考欄は編集できる</td><td>閲覧＋一部編集</td></tr>
                 <tr><td>💬 伝言板</td><td class="txtleft">社員への伝言を確認する</td><td>閲覧＋新規作成</td></tr>
                 <tr><td>🧮 月次集計</td><td class="txtleft">月ごとの出勤時間・残業・有給消化等の集計表。「給与じまん入力完了」はクリックで切り替え可能</td><td>閲覧＋一部編集</td></tr>
@@ -1886,7 +1958,7 @@
       document.querySelectorAll('.rail nav button').forEach(function(b){ b.classList.remove('active'); });
       btn.classList.add('active');
       currentActiveTab = btn.dataset.nav;
-      ['home','shinsei','shusei','dakoku','shuukei','yukyu','tokubetsu','dengon','gesshu','shuubetsu','dakokukakunin','shain','guide'].forEach(function(name){
+      ['home','shinsei','shusei','dakoku','shuukei','yukyu','calendar','tokubetsu','dengon','gesshu','shuubetsu','dakokukakunin','shain','guide'].forEach(function(name){
         document.getElementById('page-' + name).hidden = (name !== btn.dataset.nav);
       });
       // 2026-11-16新設：タブ切替時にスクロール位置をリセットしていなかったため、ホームの
@@ -1910,6 +1982,9 @@
       // クリックした瞬間に必ず最新化されるようにした（読み込み済みフラグ自体はjumpToTab等が
       // 使うtabReadyのPromise用に残している）
       if (btn.dataset.nav === 'shinsei') { shinseiLoaded = true; tabReady.shinsei = loadShinseiList(); }
+      // 休暇カレンダーは申請一覧と同じデータ（ROWS）を流用するだけなので専用のローダーは持たず、
+      // loadShinseiListを共用する（成功時にrenderCalendar_も呼ばれる）
+      if (btn.dataset.nav === 'calendar') { shinseiLoaded = true; tabReady.shinsei = loadShinseiList(); }
       if (btn.dataset.nav === 'dakoku') { dakokuLoaded = true; tabReady.dakoku = loadDakokuList(); }
       if (btn.dataset.nav === 'shusei') { shuseiLoaded = true; tabReady.shusei = loadShuuseiList(); }
       if (btn.dataset.nav === 'shuukei') { zangyouLoaded = true; tabReady.shuukei = loadZangyouList(); }
@@ -1999,6 +2074,12 @@
     } else if (tab === 'yukyu') {
       yState.name = '';
       if (YUKYU_ROWS.length) { populateYukyuDropdown(); renderYukyu(); }
+    } else if (tab === 'calendar') {
+      calState.year = TODAY_.getFullYear(); calState.month = TODAY_.getMonth();
+      calState.pendingOnly = false; calState.name = '';
+      document.getElementById('cal-name').value = '';
+      document.querySelectorAll('#cal-pending .pill').forEach(function(b){ b.setAttribute('aria-pressed', 'false'); });
+      if (ROWS.length) renderCalendar_();
     }
   }
 
@@ -2114,9 +2195,174 @@
         });
         populateFilterDropdowns();
         render();
+        // 休暇カレンダーは申請一覧と同じROWSを見るだけなので、読み込みのたびに
+        // こちらも一緒に再描画しておく（表示中かどうかを問わず軽い処理のため無条件で呼ぶ）
+        populateCalNameFilter_();
+        renderCalendar_();
       })
       .catch(function(){ if (!quiet) showToast('通信エラーが発生しました。', true); });
   }
+
+  // ── 休暇カレンダー（2026-12-05新設）────────────────────────────────
+  // 社員の休み・遅刻・早退・特別休暇等を月間カレンダーで一覧表示する（紙のホワイトボードの
+  // 代替）。データはROWS（上のloadShinseiListが読み込む申請一覧と同じもの）を流用し、
+  // 残業・直行直帰（CHOKKOU_TYPES）・否認された申請だけを除外する。GAS側の新規実装は無い。
+  var TODAY_ = new Date();
+  var calState = { year: TODAY_.getFullYear(), month: TODAY_.getMonth(), pendingOnly: false, name: '' };
+
+  // その申請が休暇カレンダーの対象か（残業・直行直帰・否認は対象外）
+  function calEligible_(r){
+    if (r.status === '否認') return false;
+    if (r.shinsei === '残業') return false;
+    if (CHOKKOU_TYPES.indexOf(r.shinsei) !== -1) return false;
+    return true;
+  }
+  // チップに出す短い種別ラベル（詳細欄のbuildDetailと違い、ここでは時刻を含めない）
+  function calTypeLabel_(r){
+    if (r.shinsei === '1日') return '全休';
+    if (r.yukyuKbn && r.yukyuKbn.indexOf('特別休暇') !== -1) return r.yukyuKbn;
+    if (r.yukyuKbn === '傷病等特別休暇') return r.yukyuKbn;
+    return r.shinsei || r.yukyuKbn || '—';
+  }
+  // 遅刻・早退・中抜け（・遅刻中抜け＋早退）だけ、チップの右側に時刻を添える
+  function calTimeLabel_(r){
+    if (['遅刻', '早退', '中抜け', '遅刻・中抜け＋早退'].indexOf(r.shinsei) !== -1) return r.jikanSowtai || '';
+    return '';
+  }
+  function calStatusClass_(r){
+    return r.status === '承認待' ? 'pending' : r.status === '仮承認' ? 'provisional' : 'approved';
+  }
+
+  // 表示中の月について、日付（1〜月末）ごとに対象の行配列を組み立てる
+  function calBuildMonthMap_(year, month){
+    var map = {};
+    var daysInMonth = new Date(year, month + 1, 0).getDate();
+    var monthStart = normDate(year + '-' + String(month + 1).padStart(2, '0') + '-01');
+    var monthEnd = normDate(year + '-' + String(month + 1).padStart(2, '0') + '-' + String(daysInMonth).padStart(2, '0'));
+    ROWS.forEach(function(r){
+      if (!calEligible_(r)) return;
+      if (calState.name && r.name !== calState.name) return;
+      if (calState.pendingOnly && r.status !== '承認待') return;
+      var start = normDate(r.taishouDate);
+      var end = normDate(r.taishouDateEnd) || start;
+      if (!start || end < monthStart || start > monthEnd) return;
+      var sd = new Date(parseInt(start.slice(0, 4), 10), parseInt(start.slice(4, 6), 10) - 1, parseInt(start.slice(6, 8), 10));
+      var ed = new Date(parseInt(end.slice(0, 4), 10), parseInt(end.slice(4, 6), 10) - 1, parseInt(end.slice(6, 8), 10));
+      for (var d = new Date(sd); d <= ed; d.setDate(d.getDate() + 1)) {
+        if (d.getFullYear() === year && d.getMonth() === month) {
+          var day = d.getDate();
+          (map[day] = map[day] || []).push(r);
+        }
+      }
+    });
+    return map;
+  }
+
+  function populateCalNameFilter_(){
+    var sel = document.getElementById('cal-name');
+    var cur = calState.name;
+    var names = sortByShainOrder_(Array.from(new Set(ROWS.filter(calEligible_).map(function(r){ return r.name; }))));
+    sel.innerHTML = '<option value="">すべて</option>' +
+      names.map(function(n){ return '<option value="' + escapeHtml(n) + '">' + escapeHtml(n) + '</option>'; }).join('');
+    sel.value = names.indexOf(cur) !== -1 ? cur : '';
+    calState.name = sel.value;
+  }
+
+  var CAL_DOWS_ = ['日', '月', '火', '水', '木', '金', '土'];
+  function renderCalendar_(){
+    var grid = document.getElementById('cal-grid');
+    if (!grid) return; // 未読み込みタイミング用の保険
+    var year = calState.year, month = calState.month;
+    document.getElementById('cal-ymlabel').textContent = year + '年' + (month + 1) + '月';
+
+    var entries = calBuildMonthMap_(year, month);
+    var pendingTotal = 0;
+    ROWS.forEach(function(r){ if (calEligible_(r) && r.status === '承認待') pendingTotal++; });
+    document.getElementById('cal-pending-n').textContent = pendingTotal ? '（' + pendingTotal + '）' : '';
+
+    var firstDow = new Date(year, month, 1).getDay();
+    var daysInMonth = new Date(year, month + 1, 0).getDate();
+    var prevDays = new Date(year, month, 0).getDate();
+
+    var cells = CAL_DOWS_.map(function(w, i){
+      return '<div class="cal-dow' + (i === 0 ? ' sun' : i === 6 ? ' sat' : '') + '">' + w + '</div>';
+    });
+
+    var totalCells = Math.ceil((firstDow + daysInMonth) / 7) * 7;
+    var anyEntry = false;
+    for (var i = 0; i < totalCells; i++) {
+      var dayNum = i - firstDow + 1;
+      var inMonth = dayNum >= 1 && dayNum <= daysInMonth;
+      var dow = i % 7;
+      var realDay = inMonth ? dayNum : (dayNum < 1 ? prevDays + dayNum : dayNum - daysInMonth);
+      var cls = 'cal-daycell' + (dow === 0 ? ' sun' : dow === 6 ? ' sat' : '') + (inMonth ? '' : ' other');
+      var isToday = inMonth && year === TODAY_.getFullYear() && month === TODAY_.getMonth() && dayNum === TODAY_.getDate();
+      var list = (inMonth && entries[dayNum]) ? entries[dayNum] : [];
+      if (list.length) anyEntry = true;
+
+      var rows = list.slice(0, 3).map(function(e){
+        var tm = calTimeLabel_(e);
+        return '<button type="button" class="cal-chip ' + calStatusClass_(e) + '" data-id="' + escapeHtml(e.appId) + '">' +
+          '<span class="nm">' + escapeHtml(e.name) + '</span>' +
+          '<span class="tm">' + escapeHtml(tm || calTypeLabel_(e)) + '</span></button>';
+      }).join('');
+      var more = list.length > 3 ? '<button type="button" class="cal-more" data-day="' + realDay + '">ほか' + (list.length - 3) + '件</button>' : '';
+
+      cells.push('<div class="' + cls + '">' +
+        '<div class="cal-numrow"><span class="cal-dnum' + (isToday ? ' today' : '') + '">' + realDay + '</span>' +
+        '<span class="cnt">' + (list.length ? list.length + '件' : '') + '</span></div>' +
+        '<div class="cal-chiprow">' + rows + more + '</div></div>');
+    }
+    grid.innerHTML = cells.join('');
+    document.getElementById('cal-emptystate').hidden = anyEntry;
+
+    grid.querySelectorAll('.cal-chip').forEach(function(btn){
+      btn.addEventListener('click', function(){ openDrawer(btn.dataset.id); });
+    });
+    // 「ほかN件」：そのセルの残りを展開して全件表示する（簡易トグル、もう一度押すと元に戻す）
+    grid.querySelectorAll('.cal-more').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        var day = parseInt(btn.dataset.day, 10);
+        var list = entries[day] || [];
+        var cell = btn.closest('.cal-daycell');
+        var chiprow = cell.querySelector('.cal-chiprow');
+        chiprow.innerHTML = list.map(function(e){
+          var tm = calTimeLabel_(e);
+          return '<button type="button" class="cal-chip ' + calStatusClass_(e) + '" data-id="' + escapeHtml(e.appId) + '">' +
+            '<span class="nm">' + escapeHtml(e.name) + '</span>' +
+            '<span class="tm">' + escapeHtml(tm || calTypeLabel_(e)) + '</span></button>';
+        }).join('');
+        chiprow.querySelectorAll('.cal-chip').forEach(function(b){
+          b.addEventListener('click', function(){ openDrawer(b.dataset.id); });
+        });
+      });
+    });
+  }
+
+  document.getElementById('cal-prev').addEventListener('click', function(){
+    calState.month -= 1;
+    if (calState.month < 0) { calState.month = 11; calState.year -= 1; }
+    renderCalendar_();
+  });
+  document.getElementById('cal-next').addEventListener('click', function(){
+    calState.month += 1;
+    if (calState.month > 11) { calState.month = 0; calState.year += 1; }
+    renderCalendar_();
+  });
+  document.getElementById('cal-today').addEventListener('click', function(){
+    calState.year = TODAY_.getFullYear(); calState.month = TODAY_.getMonth();
+    renderCalendar_();
+  });
+  document.getElementById('cal-pending').addEventListener('click', function(e){
+    var btn = e.target.closest('.pill'); if (!btn) return;
+    calState.pendingOnly = !calState.pendingOnly;
+    btn.setAttribute('aria-pressed', calState.pendingOnly ? 'true' : 'false');
+    renderCalendar_();
+  });
+  document.getElementById('cal-name').addEventListener('change', function(e){
+    calState.name = e.target.value; renderCalendar_();
+  });
+  document.getElementById('cal-refresh').addEventListener('click', function(){ loadShinseiList(); });
 
   // ── 打刻ログ（簡易検索。打刻確認シートの月次異常表示を置き換えるものではない） ──
   var DAKOKU_ROWS = [];
@@ -4087,6 +4333,7 @@
     startTabAutoRefresh_('dakoku', 60000, loadDakokuList);
     startTabAutoRefresh_('dengon', 60000, loadDengonList);
     startTabAutoRefresh_('shinsei', 90000, loadShinseiList);
+    startTabAutoRefresh_('calendar', 90000, loadShinseiList);
     startTabAutoRefresh_('shusei', 90000, loadShuuseiList);
     startTabAutoRefresh_('shuukei', 90000, loadZangyouList);
     setInterval(pollPortalDataVersions_, 30000);
