@@ -955,7 +955,7 @@
       <p class="resultcount" id="yukyu-resultcount"></p>
       <div class="sheet">
         <table>
-          <thead><tr><th>氏名</th><th class="zone-end">勤続年数</th><th>今年度付与日数</th><th>通常有給残日数</th><th class="zone-end">消化済み日数</th><th>積立有給残日数</th><th>積立有給消化日数</th></tr></thead>
+          <thead><tr><th>氏名</th><th class="zone-end">勤続年数</th><th>今年度付与日数</th><th>通常有給残日数</th><th class="zone-end">消化済み日数</th><th>積立有給残日数</th><th class="zone-end">積立有給消化日数</th><th>介護休暇残時間</th></tr></thead>
           <tbody id="yukyu-tbody"></tbody>
         </table>
         <div class="emptystate" id="yukyu-emptystate" hidden>データがありません。</div>
@@ -1442,6 +1442,9 @@
     <dt>今年度積立移行</dt><dd id="y-tido"></dd>
     <dt>積立有給消化日数</dt><dd id="y-tshoka"></dd>
     <dt>積立有給残日数</dt><dd id="y-tzan"></dd>
+    <dt>介護休暇付与時間</dt><dd id="y-kfuyo"></dd>
+    <dt>介護休暇消化時間</dt><dd id="y-kshoka"></dd>
+    <dt>介護休暇残時間</dt><dd id="y-kzan"></dd>
   </dl>
   <!-- 2026-10-24新設：この3項目だけ、新規社員追加直後に総務が手入力する必要がある
        （フェーズ1.5の続き）。それ以外はGASが自動計算するためこのまま閲覧専用 -->
@@ -3187,6 +3190,7 @@
   // シートと同じ小数点以下2桁まで表示する（以前は1桁に丸めてしまい、29.25→29.3のように
   // シートの実際の値とズレて見えていた。ユーザー指摘）
   function fmtDay_(n){ return (Math.round(n * 100) / 100) + '日'; }
+  function fmtHour_(n){ return (Math.round(n * 100) / 100) + '時間'; } // 2026-12-05新設：介護休暇（時間単位）用
 
   function renderYukyu(){
     var tbody = document.getElementById('yukyu-tbody');
@@ -3208,7 +3212,8 @@
         '<td class="mono yukyu-normal">' + zanzanHtml + '</td>' +
         '<td class="mono yukyu-normal zone-end">' + fmtDay_(r.shokaNissu) + '</td>' +
         '<td class="mono yukyu-tsumitate">' + fmtDay_(r.tsumitateZan) + '</td>' +
-        '<td class="mono yukyu-tsumitate">' + fmtDay_(r.tsumitateShoka) + '</td>';
+        '<td class="mono yukyu-tsumitate zone-end">' + fmtDay_(r.tsumitateShoka) + '</td>' +
+        '<td class="mono">' + fmtHour_(r.kaigoZanJikan) + '</td>';
       tbody.appendChild(tr);
     });
     document.getElementById('yukyu-emptystate').hidden = filtered.length > 0;
@@ -3240,6 +3245,9 @@
     document.getElementById('y-tido').textContent = fmtDay_(r.tsumitateIdo);
     document.getElementById('y-tshoka').textContent = fmtDay_(r.tsumitateShoka);
     document.getElementById('y-tzan').textContent = fmtDay_(r.tsumitateZan);
+    document.getElementById('y-kfuyo').textContent = fmtHour_(r.kaigoFuyoJikan);
+    document.getElementById('y-kshoka').textContent = fmtHour_(r.kaigoShokaJikan);
+    document.getElementById('y-kzan').textContent = fmtHour_(r.kaigoZanJikan);
     document.getElementById('y-f-fuyo').value = r.fuyoNissu || 0;
     document.getElementById('y-f-zanzan').value = r.zanzanNissu || 0;
     document.getElementById('y-f-tkurikoshi').value = r.tsumitateKurikoshi || 0;
