@@ -165,6 +165,11 @@
      3つの大きな枠が縦に並んで「枠の外（ページ自体）」をスクロールできる隙間がほぼ無く
      なっていた（ユーザー指摘）。この2つは1人・1か月分の小さな表のため、もっと低い上限で十分 */
   .sheet-compact{max-height:320px;}
+  /* 2026-12-06新設：ユーザー指摘「箱の中をスクロールバーでスクロールさせず、全部を一画面に
+     並べて出したい」を受け、打刻確認を1人に絞り込んだ時の3つの枠（カレンダー・検算詳細・
+     有給増減履歴）は、枠内スクロール（sheet-compactの高さ上限）をやめ、枠の高さを中身に
+     合わせて伸ばし、ページ全体をスクロールする形に統一した */
+  .sheet-flow{max-height:none; overflow:visible;}
   table{width:100%; border-collapse:collapse; font-size:13px;}
   thead th{text-align:center; font-size:10px; font-weight:700; color:var(--rail-ink); padding:10px 12px; letter-spacing:.07em;
     text-transform:uppercase; font-family:var(--mono); border-bottom:1.5px solid #16293A; background:var(--rail);
@@ -213,9 +218,12 @@
      親要素いっぱいの幅のままだったため、右側に大きな空白ができ、縦スクロールバーも
      その空白の中（テーブルから離れた位置）に表示されてしまっていた（ユーザー指摘）。
      枠の幅をテーブルの実際の幅に合わせ、かつ全員表示時（テーブルが広い）は親要素の幅で
-     頭打ちにする。1人絞り込み時はJS側（renderDakokuKakuninTable）で高さも縮める */
+     頭打ちにする。
+     【2026-12-06変更】1人絞り込み時の高さ縮小（sheet-compact、320px）はやめ、検算詳細・
+     有給増減履歴と同じsheet-flow（高さ無制限・枠内スクロールなし）に統一した
+     （ユーザー指摘：「箱の中をスクロールバーでスクロールさせず、全部を一画面に並べて
+     出したい」。ページ全体をスクロールする形になる） */
   #dakokukakunin-sheet{width:fit-content; max-width:100%;}
-  #dakokukakunin-sheet.sheet-compact{max-height:320px;}
   /* ── 月次集計・週別実働：氏名列を横スクロールでも固定表示 ── */
   .stickyname{position:sticky; left:0; z-index:1; background:var(--panel); border-right:1.5px solid #999999;}
   .stickyname-head{position:sticky; left:0; z-index:4; border-right:1.5px solid #16293A;}
@@ -1100,7 +1108,7 @@
         <h2 style="font-size:15px; margin:0 0 6px;">詳細（出勤・退勤の実打刻／集計用、外出・帰社、実働・残業時間）</h2>
         <div style="font-size:12px; color:var(--dim); margin:-2px 0 8px 2px;">💡 実打刻と集計用の時刻が異なる行（黄色）＝何らかの補正がかかった日です。</div>
         <p class="resultcount" id="dakokukakunin-detail-resultcount"></p>
-        <div class="sheet sheet-compact">
+        <div class="sheet sheet-flow">
           <table>
             <thead><tr><th>日付</th><th>曜日</th><th>出勤(実打刻)</th><th>出勤(集計用)</th><th>退勤(実打刻)</th><th>退勤(集計用)</th><th>外出・帰社</th><th>実働時間</th><th>残業時間</th><th class="txtleft">備考</th></tr></thead>
             <tbody id="dakokukakunin-detail-tbody"></tbody>
@@ -1111,7 +1119,7 @@
              「いつ・何で残日数が変わったか」を直接確認できるようにする（荻原さんの件の再発防止） -->
         <h2 style="font-size:15px; margin:18px 0 6px;">有給増減履歴（通常有給・積立有給、今年度分）</h2>
         <div style="font-size:12px; color:var(--dim); margin:-2px 0 8px 2px;">💡 残日数は変化があった時だけ記録されます。記録が無い期間（この仕組みの導入前）は表示されません。</div>
-        <div class="sheet sheet-compact">
+        <div class="sheet sheet-flow">
           <table>
             <thead><tr><th>対象日</th><th>種別</th><th>契機</th><th>増減</th><th>変更前→変更後</th><th>申請ID</th></tr></thead>
             <tbody id="dakokukakunin-yukyuhistory-tbody"></tbody>
@@ -3905,25 +3913,34 @@
     // （classList.add('hidden')では見た目が一切変わらなかった。ユーザー指摘で発覚）
     var detailEl = document.getElementById('dakokukakunin-detail');
     detailEl.hidden = (pickedIdx === -1);
-    // 2026-11-16新設：1人に絞り込んだ時だけ、上のカレンダー枠（全員表示では広い縦スクロールが
-    // 要る）も検算詳細・有給増減履歴と同じ高さ（320px）に縮める。全員表示時は元の70vhのまま
-    document.getElementById('dakokukakunin-sheet').classList.toggle('sheet-compact', pickedIdx !== -1);
+    // 2026-11-16新設、2026-12-06変更：1人に絞り込んだ時だけ、上のカレンダー枠（全員表示では
+    // 広い縦スクロールが要る）も検算詳細・有給増減履歴と同じsheet-flow（高さ無制限・枠内
+    // スクロールなし、ページ全体をスクロールする形）にする。全員表示時は元の70vh枠内スクロール
+    // のまま（社員数が多いと横に広いテーブルのため、こちらは従来通り枠内スクロールを維持）
+    document.getElementById('dakokukakunin-sheet').classList.toggle('sheet-flow', pickedIdx !== -1);
     if (pickedIdx !== -1) loadDakokuKakuninDetail_(allNames[pickedIdx], kState.label);
   }
 
   // 氏名→メールアドレスの変換に社員マスタ（SHAIN_ROWS）を使う。未読み込みならここで取得する
+  // 2026-12-06変更：ユーザー指摘「読込中がわかりづらい」を受け、上の小さな「読み込み中…」
+  // テキストだけでなく、実際に表が表示される場所（tbody）にも大きめの読み込み中行を出し、
+  // 古い表・空欄メッセージが読み込み中も残って紛らわしくならないようにした
   function loadDakokuKakuninDetail_(name, label){
     var tbody = document.getElementById('dakokukakunin-detail-tbody');
     var countEl = document.getElementById('dakokukakunin-detail-resultcount');
+    var hTbody = document.getElementById('dakokukakunin-yukyuhistory-tbody');
     countEl.textContent = '読み込み中…';
-    tbody.innerHTML = '';
+    tbody.innerHTML = '<tr><td colspan="10" style="padding:22px; font-weight:700; color:var(--rail);">⏳ 読み込み中…</td></tr>';
+    hTbody.innerHTML = '<tr><td colspan="6" style="padding:22px; font-weight:700; color:var(--rail);">⏳ 読み込み中…</td></tr>';
+    document.getElementById('dakokukakunin-detail-emptystate').hidden = true;
+    document.getElementById('dakokukakunin-yukyuhistory-emptystate').hidden = true;
     ensureShainRowsLoaded_(function(){
       var shain = SHAIN_ROWS.find(function(s){ return s.name === name; });
-      if (!shain) { countEl.textContent = '対象社員のメールアドレスが見つかりませんでした。'; return; }
+      if (!shain) { countEl.textContent = '対象社員のメールアドレスが見つかりませんでした。'; tbody.innerHTML = ''; hTbody.innerHTML = ''; return; }
       fetch(portalApiUrl_('portalDakokuKakuninDetail', { email: shain.email, label: label }))
         .then(function(res){ return res.json(); })
         .then(function(data){
-          if (!data.success) { countEl.textContent = data.error || '詳細の取得に失敗しました。'; return; }
+          if (!data.success) { countEl.textContent = data.error || '詳細の取得に失敗しました。'; tbody.innerHTML = ''; hTbody.innerHTML = ''; return; }
           var rows = data.rows || [];
           tbody.innerHTML = rows.map(function(r){
             var mismatch = (r.shukkinRaw && r.shukkinShuukei && r.shukkinRaw !== r.shukkinShuukei) ||
@@ -3956,7 +3973,6 @@
           countEl.textContent = rows.length + ' 日分';
 
           // 2026-11-16新設：有給増減履歴（通常有給・積立有給、今年度分）
-          var hTbody = document.getElementById('dakokukakunin-yukyuhistory-tbody');
           var hRows = data.yukyuHistory || [];
           hTbody.innerHTML = hRows.map(function(r){
             var sign = r.zougen && r.zougen.charAt(0) === '+' ? 'color:#2E7D32;' : 'color:#B23B3B;';
@@ -3974,7 +3990,7 @@
           }).join('');
           document.getElementById('dakokukakunin-yukyuhistory-emptystate').hidden = hRows.length > 0;
         })
-        .catch(function(){ countEl.textContent = '通信エラーが発生しました。'; });
+        .catch(function(){ countEl.textContent = '通信エラーが発生しました。'; tbody.innerHTML = ''; hTbody.innerHTML = ''; });
     });
   }
 
