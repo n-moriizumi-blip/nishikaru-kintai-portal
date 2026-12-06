@@ -1108,10 +1108,6 @@
         <h2 style="font-size:15px; margin:0 0 6px;">詳細（出勤・退勤の実打刻／集計用、外出・帰社、実働・残業時間）</h2>
         <div style="font-size:12px; color:var(--dim); margin:-2px 0 8px 2px;">💡 実打刻と集計用の時刻が異なる行（黄色）＝何らかの補正がかかった日です。</div>
         <p class="resultcount" id="dakokukakunin-detail-resultcount"></p>
-        <!-- 2026-12-06一時追加：読込速度の原因調査用。GASエディタの実行数画面は見分けづらい・
-             開けないとのことだったため、サーバー側の計測結果をそのままここに表示する方式にした。
-             原因が分かったらこの行・対応するJS・コード.gs側のtiming計測ごと削除すること -->
-        <p id="dakokukakunin-detail-timing" style="font-size:11px; color:var(--dim); font-family:var(--mono);"></p>
         <div class="sheet sheet-flow">
           <table>
             <thead><tr><th>日付</th><th>曜日</th><th>出勤(実打刻)</th><th>出勤(集計用)</th><th>退勤(実打刻)</th><th>退勤(集計用)</th><th>外出・帰社</th><th>実働時間</th><th>残業時間</th><th class="txtleft">備考</th></tr></thead>
@@ -3933,10 +3929,7 @@
     var tbody = document.getElementById('dakokukakunin-detail-tbody');
     var countEl = document.getElementById('dakokukakunin-detail-resultcount');
     var hTbody = document.getElementById('dakokukakunin-yukyuhistory-tbody');
-    var timingEl = document.getElementById('dakokukakunin-detail-timing'); // 2026-12-06一時追加
-    var _clientT0 = performance.now(); // 2026-12-06一時追加：画面側で計測した往復時間用
     countEl.textContent = '読み込み中…';
-    timingEl.textContent = '';
     tbody.innerHTML = '<tr><td colspan="10" style="padding:22px; font-weight:700; color:var(--rail);">⏳ 読み込み中…</td></tr>';
     hTbody.innerHTML = '<tr><td colspan="6" style="padding:22px; font-weight:700; color:var(--rail);">⏳ 読み込み中…</td></tr>';
     document.getElementById('dakokukakunin-detail-emptystate').hidden = true;
@@ -3947,11 +3940,6 @@
       fetch(portalApiUrl_('portalDakokuKakuninDetail', { email: shain.email, label: label }))
         .then(function(res){ return res.json(); })
         .then(function(data){
-          // 2026-12-06一時追加：サーバー側の計測（data.timing）＋画面側で計測した往復時間を
-          // そのまま表示する（原因調査用。原因が分かったらこのブロックごと削除すること）
-          var clientMs = Math.round(performance.now() - _clientT0);
-          var timingParts = (data.timing || []).concat(['往復（通信込み・画面側計測）：' + clientMs + 'ms']);
-          timingEl.textContent = timingParts.join('　|　');
           if (!data.success) { countEl.textContent = data.error || '詳細の取得に失敗しました。'; tbody.innerHTML = ''; hTbody.innerHTML = ''; return; }
           var rows = data.rows || [];
           tbody.innerHTML = rows.map(function(r){
@@ -4002,7 +3990,7 @@
           }).join('');
           document.getElementById('dakokukakunin-yukyuhistory-emptystate').hidden = hRows.length > 0;
         })
-        .catch(function(){ countEl.textContent = '通信エラーが発生しました。'; tbody.innerHTML = ''; hTbody.innerHTML = ''; timingEl.textContent = '往復（通信込み・画面側計測）：' + Math.round(performance.now() - _clientT0) + 'ms（通信エラー）'; });
+        .catch(function(){ countEl.textContent = '通信エラーが発生しました。'; tbody.innerHTML = ''; hTbody.innerHTML = ''; });
     });
   }
 
