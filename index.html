@@ -168,7 +168,14 @@
   /* 2026-12-06新設：ユーザー指摘「箱の中をスクロールバーでスクロールさせず、全部を一画面に
      並べて出したい」を受け、打刻確認を1人に絞り込んだ時の3つの枠（カレンダー・検算詳細・
      有給増減履歴）は、枠内スクロール（sheet-compactの高さ上限）をやめ、枠の高さを中身に
-     合わせて伸ばし、ページ全体をスクロールする形に統一した */
+     合わせて伸ばし、ページ全体をスクロールする形に統一した
+     【同日追加】「他のタブでも同じように」とのユーザー要望を受け、申請一覧・修正依頼・
+     打刻ログ・36協定・有給管理・特別休暇管理・伝言板・月次集計・週別実働・社員マスタの
+     計10タブの主要テーブルにも同じクラスを適用した（ホームの対応一覧カード・休暇カレンダーは
+     .sheetを使っていない別構造のため対象外）。打刻確認・週別実働の2段sticky見出し
+     （#dakokukakunin-thead/#shuubetsu-thead、上記参照）はtop位置をCSS側に固定値で持っており、
+     position:stickyは枠内スクロールでもページスクロールでも同様に効くため、この変更による
+     sticky表示への影響は無い */
   .sheet-flow{max-height:none; overflow:visible;}
   table{width:100%; border-collapse:collapse; font-size:13px;}
   thead th{text-align:center; font-size:10px; font-weight:700; color:var(--rail-ink); padding:10px 12px; letter-spacing:.07em;
@@ -884,7 +891,7 @@
 
       <p class="resultcount" id="resultcount"></p>
 
-      <div class="sheet">
+      <div class="sheet sheet-flow">
         <table>
           <thead><tr><th class="ckcol"><input type="checkbox" id="shinsei-headck"></th><th>ID</th><th>氏名</th><th>種別</th><th>種別・内容</th><th>対象日</th><th>事前/事後</th><th>判定</th><th>実績確認</th><th>操作</th></tr></thead>
           <tbody id="tbody"></tbody>
@@ -923,7 +930,7 @@
         <div class="f"><label>&nbsp;</label><button class="refreshbtn" id="shusei-refresh">再読み込み</button></div>
       </div>
       <p class="resultcount" id="shusei-resultcount"></p>
-      <div class="sheet">
+      <div class="sheet sheet-flow">
         <table>
           <thead><tr><th class="ckcol"><input type="checkbox" id="shusei-headck"></th><th>ID</th><th>氏名</th><th>内容</th><th>対象日</th><th>時刻（現在→修正後）</th><th>判定</th><th>打刻ログ反映</th><th>操作</th></tr></thead>
           <tbody id="shusei-tbody"></tbody>
@@ -948,7 +955,7 @@
         <div class="f"><label>&nbsp;</label><button class="refreshbtn" id="dakoku-refresh">再読み込み</button></div>
       </div>
       <p class="resultcount" id="dakoku-resultcount"></p>
-      <div class="sheet">
+      <div class="sheet sheet-flow">
         <table>
           <thead><tr><th>日時</th><th>氏名</th><th>種別</th><th>実打刻時刻</th><th>集計用時刻</th><th>備考</th></tr></thead>
           <tbody id="dakoku-tbody"></tbody>
@@ -963,7 +970,7 @@
         <div class="f"><label>&nbsp;</label><button class="refreshbtn" id="zangyou-refresh">再読み込み</button></div>
       </div>
       <p class="resultcount" id="zangyou-resultcount"></p>
-      <div class="sheet">
+      <div class="sheet sheet-flow">
         <table>
           <thead><tr><th>氏名</th><th class="zone-end">雇用区分</th><th>年間残業累計</th><th>36協定年間残り</th><th class="zone-end">月60h超累計</th><th>当月残業</th><th>複数月平均</th></tr></thead>
           <tbody id="zangyou-tbody"></tbody>
@@ -979,7 +986,7 @@
         <div class="f"><label>&nbsp;</label><button class="refreshbtn" id="yukyu-refresh">再読み込み</button></div>
       </div>
       <p class="resultcount" id="yukyu-resultcount"></p>
-      <div class="sheet">
+      <div class="sheet sheet-flow">
         <table>
           <thead><tr><th>氏名</th><th class="zone-end">勤続年数</th><th>今年度付与日数</th><th>通常有給残日数</th><th class="zone-end">消化済み日数</th><th>積立有給残日数</th><th class="zone-end">積立有給消化日数</th><th>介護休暇残時間</th></tr></thead>
           <tbody id="yukyu-tbody"></tbody>
@@ -1027,7 +1034,7 @@
         <div class="f"><label>&nbsp;</label><button class="refreshbtn" id="tokubetsu-refresh">再読み込み</button></div>
       </div>
       <p class="resultcount" id="tokubetsu-resultcount"></p>
-      <div class="sheet">
+      <div class="sheet sheet-flow">
         <table>
           <thead><tr><th>氏名</th><th>種別</th><th class="txtleft">詳細</th><th>起算日</th><th>付与日数</th><th>消化日数</th><th>残日数</th><th>使用期限</th><th>状況</th></tr></thead>
           <tbody id="tokubetsu-tbody"></tbody>
@@ -1045,7 +1052,7 @@
         <div class="f"><label>&nbsp;</label><button class="newbtn" id="dengon-new">＋ 新規作成</button></div>
       </div>
       <p class="resultcount" id="dengon-resultcount"></p>
-      <div class="sheet">
+      <div class="sheet sheet-flow">
         <table>
           <thead><tr><th>状況</th><th>宛先氏名</th><th>送信者</th><th class="txtleft">メッセージ内容</th><th>登録日時</th><th>確認日時</th></tr></thead>
           <tbody id="dengon-tbody"></tbody>
@@ -1061,7 +1068,7 @@
         <div class="f"><label>&nbsp;</label><button class="refreshbtn" id="gesshu-refresh">再読み込み</button></div>
       </div>
       <p class="resultcount" id="gesshu-resultcount"></p>
-      <div class="sheet">
+      <div class="sheet sheet-flow">
         <table>
           <thead id="gesshu-thead"></thead>
           <tbody id="gesshu-tbody"></tbody>
@@ -1077,7 +1084,7 @@
         <div class="f"><label>&nbsp;</label><button class="refreshbtn" id="shuubetsu-refresh">再読み込み</button></div>
       </div>
       <p class="resultcount" id="shuubetsu-resultcount"></p>
-      <div class="sheet">
+      <div class="sheet sheet-flow">
         <table>
           <thead id="shuubetsu-thead"></thead>
           <tbody id="shuubetsu-tbody"></tbody>
@@ -1140,7 +1147,7 @@
       </div>
       <p class="resultcount" id="shain-resultcount"></p>
       <p class="composer-hint" id="shain-draghint" style="margin:0 0 8px;">行の並び替えは左端の「⠿」をドラッグしてください（氏名・雇用区分で絞り込み中は並べ替えできません）。</p>
-      <div class="sheet">
+      <div class="sheet sheet-flow">
         <table>
           <thead><tr><th></th><th>氏名</th><th>雇用区分</th><th>定時</th><th>入社日</th><th>勤務曜日</th><th>一時停止</th><th>備考</th></tr></thead>
           <tbody id="shain-tbody"></tbody>
