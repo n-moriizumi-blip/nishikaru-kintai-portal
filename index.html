@@ -170,12 +170,23 @@
      有給増減履歴）は、枠内スクロール（sheet-compactの高さ上限）をやめ、枠の高さを中身に
      合わせて伸ばし、ページ全体をスクロールする形に統一した
      【同日追加】「他のタブでも同じように」とのユーザー要望を受け、申請一覧・修正依頼・
-     打刻ログ・36協定・有給管理・特別休暇管理・伝言板・月次集計・週別実働・社員マスタの
-     計10タブの主要テーブルにも同じクラスを適用した（ホームの対応一覧カード・休暇カレンダーは
-     .sheetを使っていない別構造のため対象外）。打刻確認・週別実働の2段sticky見出し
-     （#dakokukakunin-thead/#shuubetsu-thead、上記参照）はtop位置をCSS側に固定値で持っており、
-     position:stickyは枠内スクロールでもページスクロールでも同様に効くため、この変更による
-     sticky表示への影響は無い */
+     打刻ログ・36協定・有給管理・特別休暇管理・伝言板・社員マスタの計8タブの主要テーブルにも
+     同じクラスを適用した（ホームの対応一覧カード・休暇カレンダーは.sheetを使っていない
+     別構造のため対象外）。これらは氏名列の横固定（.stickyname）を使っておらず、1段の
+     sticky見出し（thead th、top:0）もページスクロールへそのまま引き継がれるため影響は無い。
+     【同日追加・判明した制約】ただし月次集計・週別実働の氏名列の横方向sticky（.stickyname、
+     left固定）は、枠（.sheet）自身が横スクロールコンテナ（overflow:auto）だったからこそ
+     機能していた。overflow:visibleに変えると枠自身の横スクロールが消え、横に長い表が
+     ページ幅を超えてはみ出すだけになり、固定されるべき氏名列も機能しなくなった
+     （ユーザー指摘で発覚）。overflow-x:autoだけ残して縦をvisibleにする案も検討したが、
+     CSS仕様上overflow-x/overflow-yの片方だけをvisibleにはできず（visibleでない方があると
+     visible側も自動的にautoへ変換される）、結局この枠自身が縦スクロールの基準点になって
+     しまい、2段ヘッダーのsticky（top固定）がページではなくこの枠基準になって機能しなくなる
+     （枠の高さ=中身の高さで常に一致するため、枠自体は実際には縦スクロールしない＝見出しが
+     ページの先頭に張り付かず中身と一緒に流れて消えてしまう）。横スクロール＋縦横両方のsticky
+     を両立させるには、この枠自身で縦横ともスクロールさせる（＝元のsheetの枠内スクロール）
+     以外に簡単な方法が無いため、月次集計・週別実働の2タブだけはsheet-flowを適用せず
+     元のsheet（枠内スクロール）のままにした（下記タブ一覧のdiv参照） */
   .sheet-flow{max-height:none; overflow:visible;}
   table{width:100%; border-collapse:collapse; font-size:13px;}
   thead th{text-align:center; font-size:10px; font-weight:700; color:var(--rail-ink); padding:10px 12px; letter-spacing:.07em;
@@ -1068,7 +1079,7 @@
         <div class="f"><label>&nbsp;</label><button class="refreshbtn" id="gesshu-refresh">再読み込み</button></div>
       </div>
       <p class="resultcount" id="gesshu-resultcount"></p>
-      <div class="sheet sheet-flow">
+      <div class="sheet">
         <table>
           <thead id="gesshu-thead"></thead>
           <tbody id="gesshu-tbody"></tbody>
@@ -1084,7 +1095,7 @@
         <div class="f"><label>&nbsp;</label><button class="refreshbtn" id="shuubetsu-refresh">再読み込み</button></div>
       </div>
       <p class="resultcount" id="shuubetsu-resultcount"></p>
-      <div class="sheet sheet-flow">
+      <div class="sheet">
         <table>
           <thead id="shuubetsu-thead"></thead>
           <tbody id="shuubetsu-tbody"></tbody>
