@@ -279,6 +279,13 @@
   tr.row-approved{border-left:4px solid var(--approved); background:#D3ECDE; color:#274E13;}
   tr.row-denied{border-left:4px solid var(--denied); background:#F6D3CF; color:#7F0000;}
 
+  /* ── 申請一覧・修正依頼：直近2ヶ月以内の内容変更を行の下に簡潔に表示（2026-12-09新設）。
+     クリックすると同じ行のドロワーが開く（tbodyの既存クリック委譲にdata-idで乗る） ── */
+  tr.row-changenote{cursor:pointer; background:var(--field);}
+  tr.row-changenote td{padding:3px 10px 5px; font-size:11.5px; color:var(--dim); border-top:none;}
+  tr.row-changenote:hover td{color:var(--ink);}
+  .changenote-time{font-family:var(--mono); font-size:10.5px; opacity:.75;}
+
   /* ── 打刻種別の色分け（打刻ログシートの出勤=緑/退勤=青/外出=黄/帰社=紫と同じ濃さ、
      文字色もシートのapplyDakokuLogColorと同じ組み合わせ） ── */
   tr.type-shukkin{border-left:4px solid #274E13; background:#D9EAD3; color:#274E13;}
@@ -345,6 +352,15 @@
   .drawer-actions .go{background:var(--approved); color:#06241A; border-color:var(--approved);}
   .drawer-actions .stop{background:var(--field); color:var(--denied); border-color:var(--denied);}
   .drawer-actions .back{background:var(--field); color:var(--pending); border-color:var(--pending);}
+
+  /* ── 変更履歴（ドロワー内、2026-12-09新設）：内容変更のたびに1件、新しい順で表示 ── */
+  .hist{margin-top:18px; border-top:1px solid var(--line); padding-top:12px;}
+  .hist-head{font-size:10px; color:var(--dim); font-family:var(--mono); text-transform:uppercase; letter-spacing:.05em;}
+  .hist-item{background:var(--field); border:1px solid var(--line); border-radius:6px; padding:9px 11px;
+    margin-top:8px; font-size:12.5px; line-height:1.6; color:var(--ink);}
+  .hist-item .hist-meta{font-family:var(--mono); font-size:10.5px; color:var(--dim); margin-bottom:4px;}
+  .hist-item .hist-line{white-space:pre-wrap;}
+  .hist-item .hist-status{color:var(--pending); font-weight:700; margin-top:4px;}
 
   /* ── 確認モーダル（window.confirmの代替、2026-12-05新設） ── */
   .ask-backdrop{position:fixed; inset:0; background:rgba(0,0,0,.55); z-index:39; opacity:0; pointer-events:none;
@@ -1412,6 +1428,7 @@
     <div id="d-extra"></div>
     <dt>理由・備考</dt><dd><div class="reason" id="d-reason"></div></dd>
   </dl>
+  <div class="hist" id="d-hist" hidden></div>
   <div class="drawer-actions" id="d-actions"></div>
 </div>
 
@@ -1429,6 +1446,7 @@
     <div id="s-extra"></div>
     <dt>修正理由</dt><dd><div class="reason" id="s-reason"></div></dd>
   </dl>
+  <div class="hist" id="s-hist" hidden></div>
   <div class="drawer-actions" id="s-actions"></div>
 </div>
 
@@ -1873,6 +1891,18 @@
         '<td>' + buildNeedsReviewBadge_(r) + '</td>' +
         '<td><div class="rowbtns">' + btns + '</div></td>';
       tbody.appendChild(tr);
+      // 2026-12-09新設：直近2ヶ月以内に内容変更があった申請は、行の下に簡潔な1行で表示する
+      // （クリックすると行と同じドロワーが開く。既存のtbody click委譲〈tr.dataset.id〉に
+      // そのまま乗せるため、新しいイベントリスナーは追加していない）
+      if (r.recentChange) {
+        var chTr = document.createElement('tr');
+        chTr.className = 'row-changenote';
+        chTr.dataset.id = r.appId;
+        var extra = r.recentChange.extraCount > 0 ? '　ほか' + r.recentChange.extraCount + '件' : '';
+        chTr.innerHTML = '<td></td><td colspan="9">✏️ ' + escapeHtml(r.recentChange.firstLine) + extra +
+          '　<span class="changenote-time">' + escapeHtml(r.recentChange.dateTime) + '</span></td>';
+        tbody.appendChild(chTr);
+      }
     });
     document.getElementById('emptystate').hidden = filtered.length > 0;
     document.getElementById('resultcount').textContent = filtered.length + ' 件（全' + ROWS.length + '件中）';
@@ -1901,6 +1931,27 @@
   });
   document.getElementById('refresh').addEventListener('click', function(){ loadShinseiList(); });
 
+  // 2026-12-09新設：ドロワーの「変更履歴」セクション（申請一覧・修正依頼の両方で共用）。
+  // mode=appHenkouRireki（コード.gs）を呼び、1件も無ければセクション自体を隠す
+  function renderHenkouHist_(hostId, appId){
+    var host = document.getElementById(hostId);
+    host.hidden = true; host.innerHTML = '';
+    fetch(portalApiUrl_('appHenkouRireki', { appId: appId }))
+      .then(function(res){ return res.json(); })
+      .then(function(data){
+        if (!data.success || !data.rows || !data.rows.length) return;
+        host.hidden = false;
+        host.innerHTML = '<div class="hist-head">変更履歴</div>' + data.rows.map(function(h){
+          return '<div class="hist-item">' +
+            '<div class="hist-meta">' + escapeHtml(h.dateTime) + '　' + escapeHtml(h.actor) + '</div>' +
+            '<div class="hist-line">' + h.diffLines.map(escapeHtml).join('\n') + '</div>' +
+            (h.statusNote ? '<div class="hist-status">承認状態：' + escapeHtml(h.statusNote) + '</div>' : '') +
+            '</div>';
+        }).join('');
+      })
+      .catch(function(){ /* 履歴が取れなくても詳細表示自体は失敗させない */ });
+  }
+
   var drawer = document.getElementById('drawer'), backdrop = document.getElementById('backdrop');
   function openDrawer(id){
     var r = ROWS.find(function(x){ return x.appId === id; }); if (!r) return;
@@ -1922,6 +1973,7 @@
     document.getElementById('d-actions').innerHTML = actionsFor(r.status, 'drawer').map(function(a){
       return '<button class="' + a[0] + '" data-act="' + a[1] + '" data-id="' + escapeHtml(r.appId) + '">' + a[2] + '</button>';
     }).join('');
+    renderHenkouHist_('d-hist', id);
     drawer.classList.add('open'); drawer.setAttribute('aria-hidden','false'); backdrop.classList.add('open');
   }
   function closeDrawer(){ drawer.classList.remove('open'); drawer.setAttribute('aria-hidden','true'); backdrop.classList.remove('open'); currentId = null; }
@@ -2600,6 +2652,16 @@
         '<td>' + buildAutoResultBadge_(r) + '</td>' +
         '<td><div class="rowbtns">' + btns + '</div></td>';
       tbody.appendChild(tr);
+      // 2026-12-09新設：申請一覧と同じ、直近2ヶ月以内の内容変更の簡潔表示
+      if (r.recentChange) {
+        var chTr = document.createElement('tr');
+        chTr.className = 'row-changenote';
+        chTr.dataset.id = r.appId;
+        var extra = r.recentChange.extraCount > 0 ? '　ほか' + r.recentChange.extraCount + '件' : '';
+        chTr.innerHTML = '<td></td><td colspan="8">✏️ ' + escapeHtml(r.recentChange.firstLine) + extra +
+          '　<span class="changenote-time">' + escapeHtml(r.recentChange.dateTime) + '</span></td>';
+        tbody.appendChild(chTr);
+      }
     });
     document.getElementById('shusei-emptystate').hidden = filtered.length > 0;
     document.getElementById('shusei-resultcount').textContent = filtered.length + ' 件（全' + SHUSEI_ROWS.length + '件中）';
@@ -2750,6 +2812,7 @@
     document.getElementById('s-actions').innerHTML = actionsFor(r.status, 'drawer').map(function(a){
       return '<button class="' + a[0] + '" data-act="' + a[1] + '" data-id="' + escapeHtml(r.appId) + '">' + a[2] + '</button>';
     }).join('');
+    renderHenkouHist_('s-hist', id);
     sDrawer.classList.add('open'); sDrawer.setAttribute('aria-hidden','false'); sBackdrop.classList.add('open');
   }
   function closeShuseiDrawer(){ sDrawer.classList.remove('open'); sDrawer.setAttribute('aria-hidden','true'); sBackdrop.classList.remove('open'); sCurrentId = null; }
