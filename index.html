@@ -761,6 +761,19 @@
   .cal-chip.pending{border-color:var(--pending); color:var(--pending);}
   .cal-chip.provisional{border-color:var(--provisional); color:var(--provisional);}
   .cal-chip.approved{border-color:var(--approved); color:var(--approved);}
+
+  /* ── ホワイトボード記入済みマーク（2026-12-10新設）──
+     紙のホワイトボードへ転記済みかどうかを示すミニ判子。各チップの左に独立したボタンとして置き、
+     チップ本体（氏名・時刻、クリックで詳細ドロワー）の挙動は変更しない。先にWebアーティファクトで
+     4案（黒塗りチェック／ミニ判子／ゴーストチェック／二重丸）を比較し、既存の承認スタンプ
+     （.stamp、丸・回転・1文字のハンコ風）と同じデザイン言語のミニ判子案をユーザーが選んだ */
+  .cal-chipline{display:flex; align-items:flex-start; gap:5px;}
+  .cal-boardmark{flex:0 0 auto; width:18px; height:18px; margin-top:0; border-radius:50%; border:1.5px dashed var(--line);
+    background:transparent; color:transparent; font-size:7.5px; font-weight:700; font-family:var(--stamp);
+    display:flex; align-items:center; justify-content:center; cursor:pointer; padding:0; transform:rotate(-8deg);
+    transition:transform .12s;}
+  .cal-boardmark[aria-pressed="true"]{border:1.6px solid #2F6B4F; background:rgba(47,107,79,.07); color:#2F6B4F;}
+  .cal-boardmark:hover{transform:rotate(-8deg) scale(1.1);}
 </style>
 </head>
 <body>
@@ -1034,6 +1047,7 @@
         <div class="f"><label>&nbsp;</label>
           <div class="pills" id="cal-pending">
             <button class="pill" aria-pressed="false" data-val="1">⚠ 承認待ちのみ<span id="cal-pending-n"></span></button>
+            <button class="pill" aria-pressed="false" data-val="unmarked">📝 未記入のみ<span id="cal-unmarked-n"></span></button>
           </div></div>
         <div class="f grow"><label>氏名</label><select id="cal-name"><option value="">すべて</option></select></div>
         <div class="f"><label>&nbsp;</label><button class="refreshbtn" id="cal-refresh">再読み込み</button></div>
@@ -1043,6 +1057,7 @@
         <span class="cal-lgitem"><span class="cal-lgdot" style="border-color:var(--pending);"></span>承認待ち</span>
         <span class="cal-lgitem"><span class="cal-lgdot" style="border-color:var(--provisional);"></span>仮承認</span>
         <span class="cal-lgitem"><span class="cal-lgdot" style="border-color:var(--approved);"></span>承認済</span>
+        <span class="cal-lgitem"><span class="cal-boardmark" aria-pressed="true">済</span>ホワイトボード記入済み</span>
         <span class="cal-lgnote">名前をクリックすると詳細・承認操作ができます（否認された申請・残業・直行直帰は対象外）</span>
       </div>
       <div class="cal-wrap">
@@ -2355,7 +2370,7 @@
   // 代替）。データはROWS（上のloadShinseiListが読み込む申請一覧と同じもの）を流用し、
   // 残業・直行直帰（CHOKKOU_TYPES）・否認された申請だけを除外する。GAS側の新規実装は無い。
   var TODAY_ = new Date();
-  var calState = { year: TODAY_.getFullYear(), month: TODAY_.getMonth(), pendingOnly: false, name: '' };
+  var calState = { year: TODAY_.getFullYear(), month: TODAY_.getMonth(), pendingOnly: false, unmarkedOnly: false, name: '' };
 
   // その申請が休暇カレンダーの対象か（残業・直行直帰・否認は対象外）
   function calEligible_(r){
@@ -2390,6 +2405,7 @@
       if (!calEligible_(r)) return;
       if (calState.name && r.name !== calState.name) return;
       if (calState.pendingOnly && r.status !== '承認待') return;
+      if (calState.unmarkedOnly && r.whiteboardDone) return;
       var start = normDate(r.taishouDate);
       var end = normDate(r.taishouDateEnd) || start;
       if (!start || end < monthStart || start > monthEnd) return;
@@ -2423,9 +2439,14 @@
     document.getElementById('cal-ymlabel').textContent = year + '年' + (month + 1) + '月';
 
     var entries = calBuildMonthMap_(year, month);
-    var pendingTotal = 0;
-    ROWS.forEach(function(r){ if (calEligible_(r) && r.status === '承認待') pendingTotal++; });
+    var pendingTotal = 0, unmarkedTotal = 0;
+    ROWS.forEach(function(r){
+      if (!calEligible_(r)) return;
+      if (r.status === '承認待') pendingTotal++;
+      if (!r.whiteboardDone) unmarkedTotal++;
+    });
     document.getElementById('cal-pending-n').textContent = pendingTotal ? '（' + pendingTotal + '）' : '';
+    document.getElementById('cal-unmarked-n').textContent = unmarkedTotal ? '（' + unmarkedTotal + '）' : '';
 
     var firstDow = new Date(year, month, 1).getDay();
     var daysInMonth = new Date(year, month + 1, 0).getDate();
@@ -2448,11 +2469,17 @@
       if (list.length) anyEntry = true;
 
       // 2026-12-05変更：「ほかN件」での折りたたみをやめ、常に全件表示する（ユーザー指示）
+      // 2026-12-10追加：各行の左にホワイトボード記入済みマークを並べる（チップ本体とは別のボタン）
       var rows = list.map(function(e){
         var tm = calTimeLabel_(e);
-        return '<button type="button" class="cal-chip ' + calStatusClass_(e) + '" data-id="' + escapeHtml(e.appId) + '">' +
-          '<span class="nm">' + escapeHtml(e.name) + '</span>' +
-          '<span class="tm">' + escapeHtml(tm || calTypeLabel_(e)) + '</span></button>';
+        var isDone = !!e.whiteboardDone;
+        return '<div class="cal-chipline">' +
+          '<button type="button" class="cal-boardmark" aria-pressed="' + isDone + '" data-id="' + escapeHtml(e.appId) +
+            '" title="ホワイトボード記入済みにする">済</button>' +
+          '<button type="button" class="cal-chip ' + calStatusClass_(e) + '" data-id="' + escapeHtml(e.appId) + '">' +
+            '<span class="nm">' + escapeHtml(e.name) + '</span>' +
+            '<span class="tm">' + escapeHtml(tm || calTypeLabel_(e)) + '</span></button>' +
+        '</div>';
       }).join('');
 
       cells.push('<div class="' + cls + '">' +
@@ -2466,6 +2493,29 @@
     grid.querySelectorAll('.cal-chip').forEach(function(btn){
       btn.addEventListener('click', function(){ openDrawer(btn.dataset.id); });
     });
+    grid.querySelectorAll('.cal-boardmark').forEach(function(btn){
+      btn.addEventListener('click', function(e){ e.stopPropagation(); doSetWhiteboardDone(btn.dataset.id); });
+    });
+  }
+
+  // 2026-12-10新設：ホワイトボード記入済みマークの切替。承認状況とは無関係の単純なON/OFFの
+  // ため確認ダイアログは出さず、楽観的UI（即座に見た目を変え、失敗時だけ戻す）にする。
+  // 次の状態（true/false）をクライアント側で確定して送るため、連続クリックで前後しても
+  // 最終状態が不定になることはない（サーバー側もその値をそのまま書き込むだけ）
+  function doSetWhiteboardDone(id){
+    var r = ROWS.find(function(x){ return x.appId === id; }); if (!r) return;
+    var next = !r.whiteboardDone;
+    r.whiteboardDone = next;
+    renderCalendar_();
+    fetch(GAS_URL, {
+      method: 'POST',
+      body: JSON.stringify({ action: 'setWhiteboardDone', token: idToken, appId: id, done: next })
+    })
+      .then(function(res){ return res.json(); })
+      .then(function(data){
+        if (!data.success) { r.whiteboardDone = !next; renderCalendar_(); showToast(data.message || '処理に失敗しました。', true); }
+      })
+      .catch(function(){ r.whiteboardDone = !next; renderCalendar_(); showToast('通信エラーが発生しました。', true); });
   }
 
   document.getElementById('cal-prev').addEventListener('click', function(){
@@ -2484,8 +2534,13 @@
   });
   document.getElementById('cal-pending').addEventListener('click', function(e){
     var btn = e.target.closest('.pill'); if (!btn) return;
-    calState.pendingOnly = !calState.pendingOnly;
-    btn.setAttribute('aria-pressed', calState.pendingOnly ? 'true' : 'false');
+    if (btn.dataset.val === 'unmarked') {
+      calState.unmarkedOnly = !calState.unmarkedOnly;
+      btn.setAttribute('aria-pressed', calState.unmarkedOnly ? 'true' : 'false');
+    } else {
+      calState.pendingOnly = !calState.pendingOnly;
+      btn.setAttribute('aria-pressed', calState.pendingOnly ? 'true' : 'false');
+    }
     renderCalendar_();
   });
   document.getElementById('cal-name').addEventListener('change', function(e){
