@@ -628,16 +628,6 @@
     box-shadow:0 0 10px 1px var(--rail-accent);
     animation:loadingbar-sweep 1.1s ease-in-out infinite;}
   @keyframes loadingbar-sweep{0%{left:-35%;} 100%{left:100%;}}
-  /* 2026-12-12新設：速度調査用の一時的な計測表示パネル（調査完了後に削除予定） */
-  .timingdebug{position:fixed; bottom:12px; right:12px; z-index:9999; max-width:360px;
-    background:var(--rail); color:var(--rail-ink); border-radius:6px; box-shadow:0 4px 16px rgba(0,0,0,.35);
-    font-family:var(--mono); font-size:11px;}
-  .timingdebug-head{display:flex; align-items:center; justify-content:space-between; gap:10px;
-    padding:6px 10px; font-weight:700; border-bottom:1px solid rgba(255,255,255,.2);}
-  .timingdebug-head button{background:none; border:none; color:var(--rail-ink); font-size:14px;
-    cursor:pointer; line-height:1; padding:0 2px;}
-  .timingdebug pre{margin:0; padding:8px 10px; white-space:pre-wrap; max-height:220px; overflow:auto;
-    user-select:text;}
 
   /* ── 使い方ガイド（2026-10-20新設） ── */
   html{scroll-behavior:smooth;}
@@ -1625,12 +1615,6 @@
 
 <div class="toast" id="toast"></div>
 <div class="loadingbar" id="loadingbar"><div class="bar"></div></div>
-<!-- 2026-12-12新設：速度調査用の一時的な計測表示パネル（調査完了後に削除予定）。
-     ホーム・申請一覧・修正依頼の読み込みと承認ボタンの処理時間をその場で表示する -->
-<div class="timingdebug" id="timingdebug" hidden>
-  <div class="timingdebug-head">⏱ 速度計測（調査用・一時的な表示）<button type="button" id="timingdebug-close">×</button></div>
-  <pre id="timingdebug-body"></pre>
-</div>
 
 <div class="ask-backdrop" id="ask-backdrop"></div>
 <div class="ask-modal" id="ask-modal" role="alertdialog" aria-modal="true" aria-hidden="true">
@@ -2045,7 +2029,6 @@
       .then(function(res){ return res.json(); })
       .then(function(data){
         busy = false; setButtonsDisabled(false);
-        showTimingDebug_('申請一覧の承認処理', data);
         if (!data.success) { showToast(data.message || '処理に失敗しました。', true); return; }
         showToast((newStatus === '承認待' ? '承認待に差し戻しました' : newStatus + 'にしました') + '：' + r.name + '（' + id + '）');
         if (currentId === id) closeDrawer();
@@ -2105,24 +2088,6 @@
     t.classList.add('show');
     clearTimeout(toastTimer); toastTimer = setTimeout(function(){ t.classList.remove('show'); }, 3600);
   }
-
-  // 2026-12-12新設：速度調査用の一時的な計測表示（調査完了後に削除予定）。
-  // サーバー応答の_timing/_timingMsをそのまま画面に表示し、ユーザーが画面の文字を
-  // そのまま報告するだけで調査できるようにする（実行数画面は見てもらわない方針）
-  var timingDebugLog_ = [];
-  function showTimingDebug_(label, data){
-    if (!data || (data._timing === undefined && data._timingMs === undefined)) return;
-    var line = '[' + new Date().toLocaleTimeString('ja-JP') + '] ' + label + '：';
-    if (data._timingMs !== undefined) line += data._timingMs + 'ms';
-    if (data._timing !== undefined) line += (data._timingMs !== undefined ? ' ' : '') + JSON.stringify(data._timing);
-    timingDebugLog_.unshift(line);
-    timingDebugLog_ = timingDebugLog_.slice(0, 20);
-    document.getElementById('timingdebug-body').textContent = timingDebugLog_.join('\n');
-    document.getElementById('timingdebug').hidden = false;
-  }
-  document.getElementById('timingdebug-close').addEventListener('click', function(){
-    document.getElementById('timingdebug').hidden = true;
-  });
 
   // 2026-12-05新設：window.confirmの代替。Promiseでtrue/falseを返す（QMSポータルのask()と同じ考え方）
   function ask(msg, okLabel, cancelLabel){
@@ -2404,7 +2369,6 @@
     return fetch(portalApiUrl_('portalShinseiList'))
       .then(function(res){ return res.json(); })
       .then(function(data){
-        showTimingDebug_('申請一覧の読み込み', data);
         if (!data.success) { if (!quiet) showToast(data.error || '一覧の取得に失敗しました。', true); return; }
         ROWS = (data.rows || []).map(function(r){
           r.detail = buildDetail(r);
@@ -2943,7 +2907,6 @@
       .then(function(res){ return res.json(); })
       .then(function(data){
         busy = false; setButtonsDisabled(false);
-        showTimingDebug_('修正依頼の承認処理', data);
         if (!data.success) { showToast(data.message || '処理に失敗しました。', true); return; }
         showToast((newStatus === '承認待' ? '承認待に差し戻しました' : newStatus + 'にしました') + '：' + r.name + '（' + id + '）');
         if (sCurrentId === id) closeShuseiDrawer();
@@ -3024,7 +2987,6 @@
     return fetch(portalApiUrl_('portalShuuseiList'))
       .then(function(res){ return res.json(); })
       .then(function(data){
-        showTimingDebug_('修正依頼一覧の読み込み', data);
         if (!data.success) { if (!quiet) showToast(data.error || '修正依頼一覧の取得に失敗しました。', true); return; }
         SHUSEI_ROWS = data.rows || [];
         populateShuseiDropdown();
@@ -4552,7 +4514,6 @@
     return fetch(portalApiUrl_('portalHomeSummary'))
       .then(function(res){ return res.json(); })
       .then(function(data){
-        showTimingDebug_('ホーム画面の読み込み', data);
         if (!data.success) { if (!quiet) showToast(data.error || 'ホーム画面の取得に失敗しました。', true); return; }
         if (quiet) renderHomeQuiet_(data); else renderHome(data);
       })
