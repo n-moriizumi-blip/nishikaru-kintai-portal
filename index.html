@@ -2114,7 +2114,7 @@
     if (!data || (data._timing === undefined && data._timingMs === undefined)) return;
     var line = '[' + new Date().toLocaleTimeString('ja-JP') + '] ' + label + '：';
     if (data._timingMs !== undefined) line += data._timingMs + 'ms';
-    else line += JSON.stringify(data._timing);
+    if (data._timing !== undefined) line += (data._timingMs !== undefined ? ' ' : '') + JSON.stringify(data._timing);
     timingDebugLog_.unshift(line);
     timingDebugLog_ = timingDebugLog_.slice(0, 20);
     document.getElementById('timingdebug-body').textContent = timingDebugLog_.join('\n');
