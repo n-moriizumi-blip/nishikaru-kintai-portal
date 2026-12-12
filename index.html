@@ -413,6 +413,14 @@
   .composer-check label{display:flex; align-items:center; gap:7px; font-size:13.5px; font-weight:400;
     text-transform:none; letter-spacing:0; font-family:var(--body); color:var(--ink); cursor:pointer;}
   .composer-check input{width:auto;}
+  .workdays-pickers{display:flex; flex-wrap:wrap; gap:10px; margin-top:6px; padding:8px 10px;
+    background:var(--field); border:1px solid var(--line); border-radius:5px;}
+  .workdays-pickers label{display:flex; align-items:center; gap:4px; font-size:13px; font-weight:400;
+    text-transform:none; letter-spacing:0; font-family:var(--body); color:var(--ink); cursor:pointer;}
+  .workdays-pickers input{width:auto;}
+  .composer-check-inline{display:flex; align-items:center; gap:7px; font-size:13.5px; font-weight:400;
+    text-transform:none; letter-spacing:0; font-family:var(--body); color:var(--ink); cursor:pointer;}
+  .composer-check-inline input{width:auto;}
   .composer-readonly{background:var(--panel); border:1px dashed var(--line); border-radius:5px;
     padding:9px 10px; font-size:13.5px; font-family:var(--mono); color:var(--dim);}
   .drag-handle{cursor:grab; color:var(--dim); font-size:15px; text-align:center; width:28px; user-select:none;}
@@ -1487,12 +1495,23 @@
   <div class="composer-field"><label>氏名</label><input type="text" id="m-f-name"></div>
   <div class="composer-field"><label>フリガナ</label><input type="text" id="m-f-furigana" placeholder="カタカナ。未入力時は氏名をそのまま読み上げ"></div>
   <div class="composer-field"><label>雇用区分</label><select id="m-f-koyou"><option value="正社員">正社員</option><option value="パート">パート</option></select></div>
-  <div class="composer-field"><label>定時開始</label><input type="text" id="m-f-teijistart" placeholder="例：8:30"></div>
-  <div class="composer-field"><label>定時終了</label><input type="text" id="m-f-teijiend" placeholder="例：17:30"></div>
+  <div class="composer-field"><label>定時開始</label><input type="time" id="m-f-teijistart"></div>
+  <div class="composer-field"><label>定時終了</label><input type="time" id="m-f-teijiend"></div>
   <div class="composer-field"><label>入社日</label><input type="date" id="m-f-nyusha"></div>
   <div class="composer-field"><label>退職日</label><input type="date" id="m-f-taishoku">
     <span class="composer-hint">空欄＝在籍中。入力すると翌日以降、打刻漏れ系アラート等の対象から自動的に外れます。</span></div>
-  <div class="composer-field"><label>勤務曜日</label><input type="text" id="m-f-workdays" placeholder="例：水,金（空欄は毎平日勤務）"></div>
+  <div class="composer-field"><label>勤務曜日</label>
+    <label class="composer-check-inline"><input type="checkbox" id="m-f-workdays-limited"> 特定の曜日のみ勤務（パート等）</label>
+    <div class="workdays-pickers" id="m-f-workdays-days" hidden>
+      <label><input type="checkbox" class="m-f-wd" value="月">月</label>
+      <label><input type="checkbox" class="m-f-wd" value="火">火</label>
+      <label><input type="checkbox" class="m-f-wd" value="水">水</label>
+      <label><input type="checkbox" class="m-f-wd" value="木">木</label>
+      <label><input type="checkbox" class="m-f-wd" value="金">金</label>
+      <label><input type="checkbox" class="m-f-wd" value="土">土</label>
+      <label><input type="checkbox" class="m-f-wd" value="日">日</label>
+    </div>
+    <span class="composer-hint">チェックなし＝毎平日勤務。パート等で曜日を限定する場合のみチェックしてください。</span></div>
   <div class="composer-field composer-check"><label><input type="checkbox" id="m-f-dokuji"> 独自ルール対象</label></div>
   <div class="composer-field composer-check"><label><input type="checkbox" id="m-f-teishi"> 一時停止</label></div>
     <span class="composer-hint">⚠️ チェックすると、NFC打刻を含む全機能が即座に停止します（タブレットでタグをかざしても反応しなくなります）。長期休職・タグ紛失時などの一時的な利用停止を想定しています。</span>
@@ -3207,6 +3226,17 @@
 
   // "yyyy/MM/dd" ⇔ <input type="date">の"yyyy-MM-dd"相互変換
   function toInputDate_(s){ return s ? s.replace(/\//g, '-') : ''; }
+  // 2026-12-12新設：定時開始/終了をtype="time"に変更したため、既存値「8:30」のような
+  // 1桁時間の文字列を、ネイティブの時刻入力欄が受理できる「08:30」形式へ補正する
+  function toTimeInputValue_(s){
+    s = String(s || '').trim();
+    var m = s.match(/^(\d{1,2}):(\d{2})$/);
+    return m ? (m[1].length === 1 ? '0' + m[1] : m[1]) + ':' + m[2] : '';
+  }
+  // 2026-12-12新設：社員マスタの表記ゆれ防止。全角/半角スペースの混在を半角スペース1つに統一する
+  function normalizeNameSpacing_(s){ return String(s || '').trim().replace(/[ 　]+/g, ' '); }
+  // ひらがな→カタカナ変換（フリガナ欄、入力のたびに自動変換する）
+  function toKatakana_(s){ return String(s || '').replace(/[ぁ-ゖ]/g, function(ch){ return String.fromCharCode(ch.charCodeAt(0) + 0x60); }); }
 
   var mDrawer = document.getElementById('m-drawer'), mBackdrop = document.getElementById('m-backdrop');
   var mEditingEmail = null; // null＝新規追加モード、それ以外＝編集対象のメールアドレス
@@ -3254,11 +3284,15 @@
     document.getElementById('m-f-name').value = r ? r.name : '';
     document.getElementById('m-f-furigana').value = r ? (r.furigana || '') : '';
     document.getElementById('m-f-koyou').value = r ? (r.koyouKbn || '正社員') : '正社員';
-    document.getElementById('m-f-teijistart').value = r ? (r.teijiStart || '') : '';
-    document.getElementById('m-f-teijiend').value = r ? (r.teijiEnd || '') : '';
+    document.getElementById('m-f-teijistart').value = toTimeInputValue_(r ? r.teijiStart : '');
+    document.getElementById('m-f-teijiend').value = toTimeInputValue_(r ? r.teijiEnd : '');
     document.getElementById('m-f-nyusha').value = r ? toInputDate_(r.nyushaDate) : '';
     document.getElementById('m-f-taishoku').value = r ? toInputDate_(r.retirementDate) : '';
-    document.getElementById('m-f-workdays').value = r ? (r.workDays || '') : '';
+    var wdValue = r ? (r.workDays || '') : '';
+    var wdSet = wdValue.split(',').map(function(s){ return s.trim(); }).filter(Boolean);
+    document.querySelectorAll('.m-f-wd').forEach(function(el){ el.checked = wdSet.indexOf(el.value) !== -1; });
+    document.getElementById('m-f-workdays-limited').checked = wdSet.length > 0;
+    document.getElementById('m-f-workdays-days').hidden = wdSet.length === 0;
     document.getElementById('m-f-dokuji').checked = r ? !!r.isDokujirule : false;
     document.getElementById('m-f-teishi').checked = r ? !!r.isPaused : false;
     document.getElementById('m-f-webhook').value = r ? (r.webhook || '') : '';
@@ -3282,14 +3316,32 @@
   // ボタンを押すまで書き換えられないようにする。新規追加（openShainComposer）は元々データが
   // 空で誤って既存値を壊すリスクが無いため、この対象外（最初から編集可能）
   var M_EDITABLE_FIELD_IDS = ['m-f-name','m-f-furigana','m-f-koyou','m-f-teijistart','m-f-teijiend',
-    'm-f-nyusha','m-f-taishoku','m-f-workdays','m-f-dokuji','m-f-teishi','m-f-webhook','m-f-biko',
+    'm-f-nyusha','m-f-taishoku','m-f-workdays-limited','m-f-dokuji','m-f-teishi','m-f-webhook','m-f-biko',
     'm-f-nfc-select','m-f-nfc-manual'];
   function setShainEditable_(editable){
     M_EDITABLE_FIELD_IDS.forEach(function(id){ var el = document.getElementById(id); if (el) el.disabled = !editable; });
+    document.querySelectorAll('.m-f-wd').forEach(function(el){ el.disabled = !editable; });
     document.getElementById('m-edit-start').classList.toggle('hidden', editable);
     document.getElementById('m-save').classList.toggle('hidden', !editable);
   }
   document.getElementById('m-edit-start').addEventListener('click', function(){ setShainEditable_(true); });
+
+  // 2026-12-12新設：表記ゆれ防止。「特定の曜日のみ勤務」のチェックを外したら曜日選択を隠し、
+  // 選んでいた曜日もクリアする（毎平日勤務＝空欄に戻す）
+  document.getElementById('m-f-workdays-limited').addEventListener('change', function(){
+    document.getElementById('m-f-workdays-days').hidden = !this.checked;
+    if (!this.checked) document.querySelectorAll('.m-f-wd').forEach(function(el){ el.checked = false; });
+  });
+  // フリガナは入力のたびにひらがな→カタカナへ自動変換する
+  document.getElementById('m-f-furigana').addEventListener('input', function(){
+    var pos = this.selectionStart, posEnd = this.selectionEnd;
+    this.value = toKatakana_(this.value);
+    try { this.setSelectionRange(pos, posEnd); } catch (e) {}
+  });
+  // 氏名・フリガナは確定時（フォーカスが外れた時）にスペース表記を統一する
+  ['m-f-name', 'm-f-furigana'].forEach(function(id){
+    document.getElementById(id).addEventListener('blur', function(){ this.value = normalizeNameSpacing_(this.value); });
+  });
 
   function openShainDrawer(email){
     var r = SHAIN_ROWS.find(function(x){ return x.email === email; }); if (!r) return;
@@ -3323,6 +3375,13 @@
     var name  = document.getElementById('m-f-name').value.trim();
     if (!email || email.indexOf('@') === -1) { showToast('メールアドレスの形式が正しくありません。', true); return; }
     if (!name) { showToast('氏名は必須です。', true); return; }
+    name = normalizeNameSpacing_(name);
+    var furigana = normalizeNameSpacing_(toKatakana_(document.getElementById('m-f-furigana').value));
+    var WORKDAY_ORDER_ = ['月','火','水','木','金','土','日'];
+    var wdLimited = document.getElementById('m-f-workdays-limited').checked;
+    var wdChecked = Array.prototype.slice.call(document.querySelectorAll('.m-f-wd:checked')).map(function(el){ return el.value; });
+    if (wdLimited && wdChecked.length === 0) { showToast('曜日を1つ以上選択してください。', true); return; }
+    var workDaysValue = wdLimited ? WORKDAY_ORDER_.filter(function(d){ return wdChecked.indexOf(d) !== -1; }).join(',') : '';
     // 2026-11-28新設：NFCタグIDが実際に変わる場合（既存社員の編集時のみ）、誤って別の人の
     // タグを割り当てたり読み間違えたりしていないか、最後にもう一度確認する
     var finalNfcId = resolveNfcIdFromForm_();
@@ -3351,13 +3410,13 @@
       token: idToken,
       email: email,
       name: name,
-      furigana: document.getElementById('m-f-furigana').value.trim(),
+      furigana: furigana,
       koyouKbn: document.getElementById('m-f-koyou').value,
       teijiStart: document.getElementById('m-f-teijistart').value.trim(),
       teijiEnd: document.getElementById('m-f-teijiend').value.trim(),
       nyushaDate: document.getElementById('m-f-nyusha').value,
       retirementDate: document.getElementById('m-f-taishoku').value,
-      workDays: document.getElementById('m-f-workdays').value.trim(),
+      workDays: workDaysValue,
       isDokujirule: document.getElementById('m-f-dokuji').checked,
       isPaused: document.getElementById('m-f-teishi').checked,
       webhook: document.getElementById('m-f-webhook').value.trim(),
