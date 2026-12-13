@@ -1904,7 +1904,9 @@
   // 選び直す必要が無いよう、既に選択中の値がまだ候補にあれば維持する
   function populateFilterDropdowns(){
     var idSel = document.getElementById('f-id'), nameSel = document.getElementById('f-name'), ykbnSel = document.getElementById('f-ykbn');
-    var ids = Array.from(new Set(ROWS.map(function(r){ return r.appId; }))).sort().reverse();
+    var ids = Array.from(new Set(ROWS.map(function(r){ return r.appId; }))).sort(function(a, b){
+      return (parseInt(String(b).replace(/\D/g, ''), 10) || 0) - (parseInt(String(a).replace(/\D/g, ''), 10) || 0);
+    });
     var names = sortByShainOrder_(Array.from(new Set(ROWS.map(function(r){ return r.name; }))));
     var ykbns = Array.from(new Set(ROWS.map(function(r){ return r.yukyuKbn; }).filter(Boolean))).sort(function(a, b){ return a.localeCompare(b, 'ja'); });
 
