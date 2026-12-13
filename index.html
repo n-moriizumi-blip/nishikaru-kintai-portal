@@ -1625,6 +1625,34 @@
   </div>
 </div>
 
+<!-- 2026-12-13新設：「要確認」解除理由モーダル（遅刻等の実績ズレを、就業延長で相殺した場合の
+     相殺上限入力も含む。ask-modalと同じ見た目を流用） -->
+<div class="ask-backdrop" id="review-backdrop"></div>
+<div class="ask-modal" id="review-modal" role="alertdialog" aria-modal="true" aria-hidden="true">
+  <p class="ask-msg" id="review-msg"></p>
+  <div class="field" style="margin-bottom:12px;">
+    <label style="font-size:12px; color:var(--dim); display:block; margin-bottom:4px;">解除理由</label>
+    <select id="review-reason" style="width:100%; font-family:var(--body); font-size:13px; padding:7px 8px; border:1px solid var(--line); border-radius:6px; background:var(--field); color:var(--ink);">
+      <option value="就業延長で相殺">就業延長で相殺（遅刻・早退・中抜け分を就業時間の延長で埋め合わせた）</option>
+      <option value="本人確認済み・問題なし">本人確認済み・問題なし</option>
+      <option value="その他">その他（自由記述）</option>
+    </select>
+  </div>
+  <div class="field" id="review-cap-field" style="margin-bottom:12px;">
+    <label style="font-size:12px; color:var(--dim); display:block; margin-bottom:4px;">相殺する延長時間（分、15分単位）</label>
+    <input type="number" id="review-cap-min" min="15" step="15" style="width:100%; font-family:var(--mono); font-size:13px; padding:7px 8px; border:1px solid var(--line); border-radius:6px; background:var(--field); color:var(--ink);">
+    <p style="font-size:11px; color:var(--dim); margin:4px 0 0;">この分数まで、残業ではなく通常勤務として実働時間に算入します。実際に延長した時間と異なる場合は修正してください。</p>
+  </div>
+  <div class="field" id="review-other-field" style="margin-bottom:12px; display:none;">
+    <label style="font-size:12px; color:var(--dim); display:block; margin-bottom:4px;">理由（自由記述）</label>
+    <input type="text" id="review-other-text" style="width:100%; font-family:var(--body); font-size:13px; padding:7px 8px; border:1px solid var(--line); border-radius:6px; background:var(--field); color:var(--ink);">
+  </div>
+  <div class="ask-btns">
+    <button type="button" class="ask-cancel" id="review-cancel">キャンセル</button>
+    <button type="button" class="ask-ok" id="review-ok">解除する</button>
+  </div>
+</div>
+
 <script>
 (function(){
   var GAS_URL = 'https://script.google.com/a/macros/nishikaru.co.jp/s/AKfycbzht6wuAjcOKeiGL20sHIEE1ip10b7haJfb5lFNahg7XN-ZBKZtwhxE3sfPhydCA21xYg/exec';
@@ -2040,16 +2068,21 @@
       });
   }
   // 2026-10-21新設：「要確認」バッジの解除（承認状況は変更しない、別軸の確認済みフラグ）
+  // 2026-12-13拡張：理由選択モーダルに変更。「就業延長で相殺」の場合は相殺上限（分）も送る
   async function doClearReview(id){
     if (busy) return;
     if (isPastYearView) { showToast('過去の年度は閲覧専用です。', true); return; }
     var r = ROWS.find(function(x){ return x.appId === id; }); if (!r) return;
-    if (!await ask('「要確認」を解除しますか？（承認状況は変更されません）')) return;
+    var suggestedCapMin = Math.ceil((Number(r.needsReviewDiffMin) || 0) / 15) * 15;
+    var picked = await askReviewReason(suggestedCapMin);
+    if (!picked) return;
     busy = true;
     setButtonsDisabled(true);
+    var reviewBody = { action: 'clearShinseiReviewFlag', token: idToken, appId: id, reason: picked.reason };
+    if (picked.capMin) reviewBody.extensionOffsetCapMin = picked.capMin;
     fetch(GAS_URL, {
       method: 'POST',
-      body: JSON.stringify({ action: 'clearShinseiReviewFlag', token: idToken, appId: id })
+      body: JSON.stringify(reviewBody)
     })
       .then(function(res){ return res.json(); })
       .then(function(data){
@@ -2112,6 +2145,66 @@
       function onOk(){ cleanup(true); }
       function onCancel(){ cleanup(false); }
       function onKeydown(e){ if (e.key === 'Escape') cleanup(false); else if (e.key === 'Enter') cleanup(true); }
+      okBtn.addEventListener('click', onOk);
+      cancelBtn.addEventListener('click', onCancel);
+      backdrop.addEventListener('click', onCancel);
+      document.addEventListener('keydown', onKeydown);
+      backdrop.classList.add('open');
+      modal.classList.add('open');
+      modal.setAttribute('aria-hidden', 'false');
+    });
+  }
+
+  // 2026-12-13新設：「要確認」解除理由モーダル。reasonと（就業延長で相殺の場合のみ）
+  // capMinを返す。キャンセル時はnullを返す。suggestedCapMinは実績ズレ（needsReviewDiffMin）
+  // から15分単位に切り上げた自動提案値（無ければ15分をデフォルト表示するのみ、確定は総務判断）
+  function askReviewReason(suggestedCapMin){
+    var backdrop = document.getElementById('review-backdrop');
+    var modal = document.getElementById('review-modal');
+    var okBtn = document.getElementById('review-ok');
+    var cancelBtn = document.getElementById('review-cancel');
+    var selectEl = document.getElementById('review-reason');
+    var capField = document.getElementById('review-cap-field');
+    var capInput = document.getElementById('review-cap-min');
+    var otherField = document.getElementById('review-other-field');
+    var otherInput = document.getElementById('review-other-text');
+    document.getElementById('review-msg').textContent = '「要確認」を解除します。理由を選んでください（承認状況は変更されません）。';
+    selectEl.value = '就業延長で相殺';
+    capInput.value = suggestedCapMin > 0 ? suggestedCapMin : 15;
+    otherInput.value = '';
+    function syncFields(){
+      var v = selectEl.value;
+      capField.style.display = (v === '就業延長で相殺') ? '' : 'none';
+      otherField.style.display = (v === 'その他') ? '' : 'none';
+    }
+    syncFields();
+    selectEl.onchange = syncFields;
+    return new Promise(function(resolve){
+      function cleanup(result){
+        backdrop.classList.remove('open');
+        modal.classList.remove('open');
+        modal.setAttribute('aria-hidden', 'true');
+        okBtn.removeEventListener('click', onOk);
+        cancelBtn.removeEventListener('click', onCancel);
+        backdrop.removeEventListener('click', onCancel);
+        document.removeEventListener('keydown', onKeydown);
+        resolve(result);
+      }
+      function onOk(){
+        var reason = selectEl.value;
+        if (reason === '就業延長で相殺') {
+          var capMin = Math.round(Number(capInput.value) || 0);
+          if (capMin <= 0) { showToast('相殺する延長時間（分）を入力してください。', true); return; }
+          cleanup({ reason: reason, capMin: capMin });
+        } else if (reason === 'その他') {
+          var otherText = otherInput.value.trim();
+          cleanup({ reason: otherText ? ('その他：' + otherText) : 'その他' });
+        } else {
+          cleanup({ reason: reason });
+        }
+      }
+      function onCancel(){ cleanup(null); }
+      function onKeydown(e){ if (e.key === 'Escape') cleanup(null); }
       okBtn.addEventListener('click', onOk);
       cancelBtn.addEventListener('click', onCancel);
       backdrop.addEventListener('click', onCancel);
@@ -2599,11 +2692,15 @@
     filtered.forEach(function(r){
       var tr = document.createElement('tr');
       if (DAKOKU_TYPE_CLASS[r.dakokuType]) tr.className = DAKOKU_TYPE_CLASS[r.dakokuType];
+      // 2026-12-13新設：打刻修正で書き換わった行は、実打刻時刻の下に修正前の時刻を小さく併記する
+      // （applyShuuseiToDakokuLogが打刻ログのメモに記録したもの。値そのものは変更していない）
+      var jissaiNoteHtml = r.jissaiNote
+        ? '<div style="font-size:10px; color:var(--dim); margin-top:2px;">' + escapeHtml(r.jissaiNote) + '</div>' : '';
       tr.innerHTML =
         '<td class="mono">' + escapeHtml(r.dakokuDateTime) + '</td>' +
         '<td class="name">' + escapeHtml(r.name) + '</td>' +
         '<td>' + escapeHtml(r.dakokuType) + '</td>' +
-        '<td class="mono">' + escapeHtml(r.jissaiTime || '—') + '</td>' +
+        '<td class="mono">' + escapeHtml(r.jissaiTime || '—') + jissaiNoteHtml + '</td>' +
         '<td class="mono">' + escapeHtml(r.shuukeiTime || '—') + '</td>' +
         '<td>' + escapeHtml(r.biko || '') + '</td>';
       tbody.appendChild(tr);
