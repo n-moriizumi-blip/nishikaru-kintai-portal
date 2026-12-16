@@ -1011,7 +1011,7 @@
       <p class="resultcount" id="dakoku-resultcount"></p>
       <div class="sheet sheet-flow">
         <table>
-          <thead><tr><th>日時</th><th>氏名</th><th>種別</th><th>実打刻時刻</th><th>集計用時刻</th><th>備考</th></tr></thead>
+          <thead><tr><th>日時</th><th>氏名</th><th>種別</th><th style="width:140px;">実打刻時刻</th><th style="width:140px;">集計用時刻</th><th>備考</th></tr></thead>
           <tbody id="dakoku-tbody"></tbody>
         </table>
         <div class="emptystate" id="dakoku-emptystate" hidden>条件に一致する打刻がありません。</div>
@@ -2734,9 +2734,16 @@
       var tr = document.createElement('tr');
       if (DAKOKU_TYPE_CLASS[r.dakokuType]) tr.className = DAKOKU_TYPE_CLASS[r.dakokuType];
       // 2026-12-13新設：打刻修正で書き換わった行は、実打刻時刻の下に修正前の時刻を小さく併記する
-      // （applyShuuseiToDakokuLogが打刻ログのメモに記録したもの。値そのものは変更していない）
-      var jissaiNoteHtml = r.jissaiNote
-        ? '<div style="font-size:10px; color:var(--dim); margin-top:2px; max-width:130px; white-space:normal; word-break:break-word; line-height:1.4;">' + escapeHtml(r.jissaiNote) + '</div>' : '';
+      // （applyShuuseiToDakokuLogが打刻ログのメモに記録したもの。値そのものは変更していない）。
+      // 元のメモは「修正前：HH:MM → 修正後：HH:MM（SHUxxx）」という1文だが、「修正後」の時刻は
+      // 既にすぐ上に表示されているため冗長。2026-12-16、修正前の時刻だけを短く抜き出して表示する
+      // ように変更（列の横幅が不自然に広がる・折り返し位置が悪い、という指摘への対応）
+      var jissaiNoteHtml = '';
+      if (r.jissaiNote) {
+        var jissaiNoteMatch = /修正前[：:]\s*([^\s→]+)/.exec(r.jissaiNote);
+        var jissaiNoteShort = jissaiNoteMatch ? ('（修正前：' + jissaiNoteMatch[1] + '）') : r.jissaiNote;
+        jissaiNoteHtml = '<div style="font-size:10px; color:var(--dim); margin-top:2px;">' + escapeHtml(jissaiNoteShort) + '</div>';
+      }
       tr.innerHTML =
         '<td class="mono">' + escapeHtml(r.dakokuDateTime) + '</td>' +
         '<td class="name">' + escapeHtml(r.name) + '</td>' +
