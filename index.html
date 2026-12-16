@@ -2205,12 +2205,12 @@
       'その他': '上の2つに当てはまらない場合はこちら。'
     };
     document.getElementById('review-msg').textContent = '「要確認」を解除します。理由を選んでください（承認状況は変更されません）。';
-    var selectedVal = '就業延長で相殺';
+    var selectedVal = null;
     capInput.value = suggestedCapMin > 0 ? suggestedCapMin : 15;
     otherInput.value = '';
     function syncFields(){
       chipEls.forEach(function(c){ c.classList.toggle('active', c.dataset.val === selectedVal); });
-      descEl.textContent = reasonDescMap[selectedVal] || '';
+      descEl.textContent = selectedVal ? (reasonDescMap[selectedVal] || '') : '理由を選んでください。';
       capField.style.display = (selectedVal === '就業延長で相殺') ? '' : 'none';
       otherField.style.display = (selectedVal === 'その他') ? '' : 'none';
     }
@@ -2232,6 +2232,7 @@
       }
       function onOk(){
         var reason = selectedVal;
+        if (!reason) { showToast('理由を選んでください。', true); return; }
         if (reason === '就業延長で相殺') {
           var capMin = Math.round(Number(capInput.value) || 0);
           if (capMin <= 0) { showToast('相殺する延長時間（分）を入力してください。', true); return; }
@@ -2735,7 +2736,7 @@
       // 2026-12-13新設：打刻修正で書き換わった行は、実打刻時刻の下に修正前の時刻を小さく併記する
       // （applyShuuseiToDakokuLogが打刻ログのメモに記録したもの。値そのものは変更していない）
       var jissaiNoteHtml = r.jissaiNote
-        ? '<div style="font-size:10px; color:var(--dim); margin-top:2px;">' + escapeHtml(r.jissaiNote) + '</div>' : '';
+        ? '<div style="font-size:10px; color:var(--dim); margin-top:2px; max-width:130px; white-space:normal; word-break:break-word; line-height:1.4;">' + escapeHtml(r.jissaiNote) + '</div>' : '';
       tr.innerHTML =
         '<td class="mono">' + escapeHtml(r.dakokuDateTime) + '</td>' +
         '<td class="name">' + escapeHtml(r.name) + '</td>' +
