@@ -1652,8 +1652,8 @@
   <div class="field" style="margin-bottom:12px;">
     <label style="font-size:12px; color:var(--dim); display:block; margin-bottom:4px;">解除理由</label>
     <div class="review-reason-chips" id="review-reason-chips">
-      <button type="button" class="review-reason-chip" data-val="就業延長で相殺">⏱ 就業延長で相殺</button>
       <button type="button" class="review-reason-chip" data-val="本人確認済み・問題なし">✅ 本人確認済み・問題なし</button>
+      <button type="button" class="review-reason-chip" data-val="就業延長で相殺">⏱ 就業延長で相殺</button>
       <button type="button" class="review-reason-chip" data-val="その他">✏️ その他</button>
     </div>
     <p id="review-reason-desc" style="font-size:11px; color:var(--dim); margin:6px 0 0;"></p>
@@ -2082,7 +2082,14 @@
         if (!data.success) { showToast(data.message || '処理に失敗しました。', true); return; }
         showToast((newStatus === '承認待' ? '承認待に差し戻しました' : newStatus + 'にしました') + '：' + r.name + '（' + id + '）');
         if (currentId === id) closeDrawer();
-        loadShinseiList();
+        // 2026-12-16変更：スプレッドシート側の後続処理（通知・有給消化確定・集計用時刻の
+        // 再計算等、数秒かかることがある）の完了を待たず、分かっている新ステータスを
+        // その場で反映する（色・ボタンが即座に切り替わる）。要確認フラグ・変更履歴等
+        // サーバー側で変わりうる付随情報は、裏で静かに（quiet=true）再取得して揃える
+        r.status = newStatus;
+        render();
+        renderCalendar_();
+        loadShinseiList(true);
       })
       .catch(function(err){
         busy = false; setButtonsDisabled(false);
@@ -2952,7 +2959,7 @@
     var ids = bulkCurrentIds.slice();
     if (!cfg || !ids.length) return;
     confirmBtn.disabled = true; confirmBtn.textContent = '処理中…';
-    var okCount = 0, failMsgs = [];
+    var okCount = 0, okIds = [], failMsgs = [];
     function step(i){
       if (i >= ids.length) {
         confirmBtn.disabled = false; confirmBtn.textContent = '承認する';
@@ -2960,7 +2967,15 @@
         var msg = okCount + '件を承認しました。';
         if (failMsgs.length) msg += '　' + failMsgs.length + '件失敗：' + failMsgs.join('／');
         showToast(msg, failMsgs.length > 0);
-        if (group === 'shinsei') loadShinseiList(); else loadShuuseiList();
+        // 2026-12-16変更：doAction/doShuseiActionと同じ考え方で、成功した分だけその場で
+        // ステータスを反映してから、裏で静かに（quiet=true）全体を再取得して揃える
+        var rowsArr = group === 'shinsei' ? ROWS : SHUSEI_ROWS;
+        okIds.forEach(function(okId){
+          var rr = rowsArr.find(function(x){ return x.appId === okId; });
+          if (rr) rr.status = '承認済';
+        });
+        if (group === 'shinsei') { render(); renderCalendar_(); loadShinseiList(true); }
+        else { renderShusei(); loadShuuseiList(true); }
         return;
       }
       var id = ids[i];
@@ -2969,7 +2984,7 @@
         body: JSON.stringify({ action: cfg.action, token: idToken, appId: id, status: '承認済' })
       }).then(function(res){ return res.json(); })
         .then(function(data){
-          if (data.success) okCount++; else failMsgs.push(id + '（' + (data.message || '失敗') + '）');
+          if (data.success) { okCount++; okIds.push(id); } else failMsgs.push(id + '（' + (data.message || '失敗') + '）');
         })
         .catch(function(){ failMsgs.push(id + '（通信エラー）'); })
         .then(function(){ step(i + 1); });
@@ -3040,7 +3055,11 @@
         if (!data.success) { showToast(data.message || '処理に失敗しました。', true); return; }
         showToast((newStatus === '承認待' ? '承認待に差し戻しました' : newStatus + 'にしました') + '：' + r.name + '（' + id + '）');
         if (sCurrentId === id) closeShuseiDrawer();
-        loadShuuseiList();
+        // 2026-12-16変更：doActionと同じ考え方で、スプレッドシート側の後続処理の完了を
+        // 待たずに新ステータスをその場で反映する
+        r.status = newStatus;
+        renderShusei();
+        loadShuuseiList(true);
       })
       .catch(function(){ busy = false; setButtonsDisabled(false); showToast('通信エラーが発生しました。', true); });
   }
