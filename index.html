@@ -377,6 +377,12 @@
   .ask-ok{background:var(--rail); color:var(--rail-ink); border-color:var(--rail);}
   .ask-cancel{background:var(--field); color:var(--dim);}
 
+  /* ── 「要確認」解除：理由チップ（2026-12-16、プルダウンから変更） ── */
+  .review-reason-chips{display:flex; gap:7px; flex-wrap:wrap;}
+  .review-reason-chip{font-family:var(--body); font-size:12.5px; padding:7px 13px; border-radius:999px;
+    border:1px solid var(--line); background:var(--field); color:var(--ink); cursor:pointer;}
+  .review-reason-chip.active{background:var(--rail); color:var(--rail-ink); border-color:var(--rail);}
+
   /* ── 月次集計・36協定 ── */
   td.warn-bad{color:var(--denied); font-weight:700;}
   td.warn-caution{color:var(--pending); font-weight:700;}
@@ -1645,11 +1651,12 @@
   <p class="ask-msg" id="review-msg"></p>
   <div class="field" style="margin-bottom:12px;">
     <label style="font-size:12px; color:var(--dim); display:block; margin-bottom:4px;">解除理由</label>
-    <select id="review-reason" style="width:100%; font-family:var(--body); font-size:13px; padding:7px 8px; border:1px solid var(--line); border-radius:6px; background:var(--field); color:var(--ink);">
-      <option value="就業延長で相殺">就業延長で相殺（遅刻・早退・中抜け分を就業時間の延長で埋め合わせた）</option>
-      <option value="本人確認済み・問題なし">本人確認済み・問題なし</option>
-      <option value="その他">その他（自由記述）</option>
-    </select>
+    <div class="review-reason-chips" id="review-reason-chips">
+      <button type="button" class="review-reason-chip" data-val="就業延長で相殺">⏱ 就業延長で相殺</button>
+      <button type="button" class="review-reason-chip" data-val="本人確認済み・問題なし">✅ 本人確認済み・問題なし</button>
+      <button type="button" class="review-reason-chip" data-val="その他">✏️ その他</button>
+    </div>
+    <p id="review-reason-desc" style="font-size:11px; color:var(--dim); margin:6px 0 0;"></p>
   </div>
   <div class="field" id="review-cap-field" style="margin-bottom:12px;">
     <label style="font-size:12px; color:var(--dim); display:block; margin-bottom:4px;">相殺する延長時間（分、15分単位）</label>
@@ -2178,22 +2185,32 @@
     var modal = document.getElementById('review-modal');
     var okBtn = document.getElementById('review-ok');
     var cancelBtn = document.getElementById('review-cancel');
-    var selectEl = document.getElementById('review-reason');
+    var chipsWrap = document.getElementById('review-reason-chips');
+    var chipEls = Array.prototype.slice.call(chipsWrap.querySelectorAll('.review-reason-chip'));
+    var descEl = document.getElementById('review-reason-desc');
     var capField = document.getElementById('review-cap-field');
     var capInput = document.getElementById('review-cap-min');
     var otherField = document.getElementById('review-other-field');
     var otherInput = document.getElementById('review-other-text');
+    var reasonDescMap = {
+      '就業延長で相殺': '遅刻・早退・中抜け分を、就業時間の延長で埋め合わせた場合。',
+      '本人確認済み・問題なし': '内容を見て特に問題が無ければこちら。',
+      'その他': '上の2つに当てはまらない場合はこちら。'
+    };
     document.getElementById('review-msg').textContent = '「要確認」を解除します。理由を選んでください（承認状況は変更されません）。';
-    selectEl.value = '就業延長で相殺';
+    var selectedVal = '就業延長で相殺';
     capInput.value = suggestedCapMin > 0 ? suggestedCapMin : 15;
     otherInput.value = '';
     function syncFields(){
-      var v = selectEl.value;
-      capField.style.display = (v === '就業延長で相殺') ? '' : 'none';
-      otherField.style.display = (v === 'その他') ? '' : 'none';
+      chipEls.forEach(function(c){ c.classList.toggle('active', c.dataset.val === selectedVal); });
+      descEl.textContent = reasonDescMap[selectedVal] || '';
+      capField.style.display = (selectedVal === '就業延長で相殺') ? '' : 'none';
+      otherField.style.display = (selectedVal === 'その他') ? '' : 'none';
     }
     syncFields();
-    selectEl.onchange = syncFields;
+    chipEls.forEach(function(c){
+      c.onclick = function(){ selectedVal = c.dataset.val; syncFields(); };
+    });
     return new Promise(function(resolve){
       function cleanup(result){
         backdrop.classList.remove('open');
@@ -2203,10 +2220,11 @@
         cancelBtn.removeEventListener('click', onCancel);
         backdrop.removeEventListener('click', onCancel);
         document.removeEventListener('keydown', onKeydown);
+        chipEls.forEach(function(c){ c.onclick = null; });
         resolve(result);
       }
       function onOk(){
-        var reason = selectEl.value;
+        var reason = selectedVal;
         if (reason === '就業延長で相殺') {
           var capMin = Math.round(Number(capInput.value) || 0);
           if (capMin <= 0) { showToast('相殺する延長時間（分）を入力してください。', true); return; }
