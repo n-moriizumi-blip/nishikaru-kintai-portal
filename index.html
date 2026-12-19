@@ -2369,9 +2369,17 @@
   function jumpToTab(tab, name, opts){
     opts = opts || {};
     isJumping = true;
+    // 2026-12-19変更：以前はbtn.click()が仕掛ける新しい読み込み（毎回強制リロード）の完了を
+    // 必ず待ってから絞り込みを適用しており、これがホーム画面からのジャンプの体感の遅さの
+    // 一因だった。既に一度でも読み込み済み（先読み・前回訪問等）なら、その新しい読み込みを
+    // 待たずに今持っているデータで即座に絞り込み表示し、新しい読み込みが完了した時点で
+    // loadXxxList自身のrender()が同じ絞り込み状態のまま裏で静かに最新化する。
+    // ただしopts.openId（特定1件の詳細パネルを開く、チャット通知の深リンク用）は、対象行が
+    // 古いデータにまだ無い可能性があるため、従来通り新しい読み込みの完了を待つ
+    var oldReady = tabReady[tab];
     var btn = document.querySelector('.rail nav button[data-nav="' + tab + '"]');
     if (btn) btn.click();
-    var ready = tabReady[tab];
+    var ready = (oldReady && !opts.openId) ? oldReady : tabReady[tab];
     (ready || Promise.resolve()).then(function(){
       applyJumpFilter(tab, name || '', opts);
       isJumping = false;
@@ -4773,8 +4781,9 @@
   // ── 各タブの自動更新（2026-10-24新設） ──────────────────────────────
   // タブごとに実際の更新頻度特性が違うため、3つの方式に分けている（ユーザーと合意済み）：
   //   A・B：時間ベース（打刻ログ・伝言板は60秒、申請一覧・修正依頼・残業は90秒）。
-  //         「今表示中のタブ」の時だけ実際にfetchする（裏タブのまま回しても無駄なため、
-  //         setIntervalの発火自体は常時・tick内でcurrentActiveTabを見て判定する）
+  //         2026-12-19変更：以前は「今表示中のタブ」の時だけfetchしていたが、ホーム画面の
+  //         一覧からのジャンプが遅い問題の調査で、非表示タブの先読みデータが際限なく
+  //         古くなることが判明したため、表示中かどうかを問わず常に裏でfetchするよう変更した
   //   C：イベント駆動（月次集計・週別実働・打刻確認・有給管理・特別休暇管理）。日次バッチや
   //      「過去の期間を再計算」等の実行後だけ変わるため、時間では無く「サーバー側で実際に
   //      更新された時刻」(touchPortalDataVersion_、ユーティリティ.gs)をPORTAL_DV_CONFIG_経由で
@@ -4782,10 +4791,12 @@
   //   D：社員マスタは自動更新なし（編集時のみ変化するため、手動の「再読み込み」のみ）
 
   // A・B：時間ベース自動更新
-  function startTabAutoRefresh_(tabName, intervalMs, loadFn){
-    setInterval(function(){
-      if (currentActiveTab === tabName) loadFn(true);
-    }, intervalMs);
+  // 2026-12-19変更：以前は「今表示中のタブの間だけ」更新していたため、ホーム画面に留まって
+  // いる間はこの5タブの先読みデータが一切更新されず、ズレが際限なく広がっていた（ホーム画面
+  // からのジャンプが遅い問題の調査で発覚）。ホーム自体の自動更新（startHomeAutoRefresh_）と
+  // 同じく、表示中かどうかを問わず常に裏で回すよう変更し、ズレの上限を60/90秒に抑える
+  function startTabAutoRefresh_(intervalMs, loadFn){
+    setInterval(function(){ loadFn(true); }, intervalMs);
   }
 
   // C：イベント駆動自動更新の設定。isEditingがある項目は、該当のdrawer（編集フォーム）が
@@ -4826,12 +4837,11 @@
   }
 
   function startAllTabAutoRefresh_(){
-    startTabAutoRefresh_('dakoku', 60000, loadDakokuList);
-    startTabAutoRefresh_('dengon', 60000, loadDengonList);
-    startTabAutoRefresh_('shinsei', 90000, loadShinseiList);
-    startTabAutoRefresh_('calendar', 90000, loadShinseiList);
-    startTabAutoRefresh_('shusei', 90000, loadShuuseiList);
-    startTabAutoRefresh_('shuukei', 90000, loadZangyouList);
+    startTabAutoRefresh_(60000, loadDakokuList);
+    startTabAutoRefresh_(60000, loadDengonList);
+    startTabAutoRefresh_(90000, loadShinseiList);
+    startTabAutoRefresh_(90000, loadShuuseiList);
+    startTabAutoRefresh_(90000, loadZangyouList);
     setInterval(pollPortalDataVersions_, 30000);
   }
 
