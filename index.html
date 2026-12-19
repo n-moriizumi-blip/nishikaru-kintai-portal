@@ -4814,19 +4814,24 @@
 
   // ── 管理操作（スプレッドシートのメニュー「⚙️ 勤怠管理」と同じ処理をポータンから。
   // 2026-10-19新設） ──
-  function postAdminAction_(action, extra, btn){
+  function postAdminAction_(action, extra, btn, extraDisableEl){
     var payload = { action: action, token: idToken };
     if (extra) { Object.keys(extra).forEach(function(k){ payload[k] = extra[k]; }); }
-    if (btn) btn.disabled = true;
+    var originalText = btn ? btn.textContent : null;
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ 計算中…（しばらくお待ちください）'; }
+    if (extraDisableEl) extraDisableEl.disabled = true;
     return fetch(GAS_URL, { method: 'POST', body: JSON.stringify(payload) })
       .then(function(res){ return res.json(); })
       .then(function(data){
         if (!data.success) { showToast(data.message || '処理に失敗しました。', true); return; }
-        showToast(data.message || '完了しました。');
+        showToast('✅ ' + (data.message || '完了しました。'));
         loadHomeSummary(); // 当月分の件数が変わる可能性があるため最新化
       })
       .catch(function(){ showToast('通信エラーが発生しました。', true); })
-      .finally(function(){ if (btn) btn.disabled = false; });
+      .finally(function(){
+        if (btn) { btn.disabled = false; btn.textContent = originalText; }
+        if (extraDisableEl) extraDisableEl.disabled = false;
+      });
   }
 
   document.getElementById('admin-refresh-btn').addEventListener('click', async function(){
@@ -4837,7 +4842,7 @@
     var label = document.getElementById('admin-regen-label').value;
     if (!label) { showToast('対象の期間がありません。', true); return; }
     if (!await ask(label + ' の期間を再計算します。よろしいですか？')) return;
-    postAdminAction_('portalRegeneratePastPeriod', { label: label }, this);
+    postAdminAction_('portalRegeneratePastPeriod', { label: label }, this, document.getElementById('admin-regen-label'));
   });
 
   // ── Googleログイン ──
