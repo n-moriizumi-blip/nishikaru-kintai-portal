@@ -1997,6 +1997,16 @@
         document.querySelectorAll('#f-status .pill').forEach(function(b){
           b.setAttribute('aria-pressed', b.dataset.status === opts.status ? 'true' : 'false');
         });
+      } else if (opts.needsReviewOnly) {
+        // 2026-12-21修正：要確認の対象は承認状況を問わず存在しうる（承認済みの申請に
+        // 後から実績ズレが見つかるケースが大半）のに、以前のジャンプ・フィルタ操作で
+        // state.statusに「承認待」等が残ったままだと該当0件になってしまっていた
+        // （ホームの要確認行をクリックしても「条件にあうものがない」と表示される不具合）。
+        // opts.statusが明示されていないnewsReviewOnlyのジャンプでは承認状況フィルタを解除する
+        state.status = '';
+        document.querySelectorAll('#f-status .pill').forEach(function(b){
+          b.setAttribute('aria-pressed', b.dataset.status === '' ? 'true' : 'false');
+        });
       }
       // 2026-10-21新設：ホームの「要確認」カテゴリからの「まとめて確認する」用
       if (opts.needsReviewOnly) {
