@@ -1304,6 +1304,7 @@
             <p><b>申請一覧</b>タブで承認ステータスを「承認済」「仮承認」「否認」に変更すると、本人へのチャット通知・有給残日数の消化・特別休暇管理シートへの反映などが自動で行われます。</p>
             <p><b>修正依頼</b>タブで判定を「承認済」に変更すると、打刻ログへの反映（時刻の修正・打刻の追加／削除）が自動で試みられます。対象の打刻が1件に絞り込めない場合（同じ日に外出・帰社が複数回あるなど）は自動反映されず「未処理」として記録されるため、その場合は打刻ログを直接確認・修正してください。</p>
             <p>「申請なし◯◯」の表示は、対応する申請や修正依頼が承認されると自動的に消えます。</p>
+            <p><b>【2026-12-22〜】申請を出さないと本人に確認できた場合</b>：各行の「確認済みにする」ボタンから、確認した内容をチップで選ぶと一覧から消えます（遅刻・早退・中抜け・休日出勤・残業・全休・無申請のすべてが対象）。打刻確認シートの該当マスは、次の再計算以降「本人確認済（◯◯申請なし）」とグレーで表示されます。</p>
           </section>
 
           <section class="guide-sec aud-soumu" id="guide-period">
@@ -1670,6 +1671,27 @@
   <div class="ask-btns">
     <button type="button" class="ask-cancel" id="review-cancel">キャンセル</button>
     <button type="button" class="ask-ok" id="review-ok">解除する</button>
+  </div>
+</div>
+
+<!-- 2026-12-22新設：「申請なし◯◯」を確認済みにする時の理由選択モーダル（チップ式、review-modalと同じ見た目） -->
+<div class="ask-backdrop" id="nashi-backdrop"></div>
+<div class="ask-modal" id="nashi-modal" role="alertdialog" aria-modal="true" aria-hidden="true">
+  <p class="ask-msg" id="nashi-msg"></p>
+  <div class="field" style="margin-bottom:12px;">
+    <label style="font-size:12px; color:var(--dim); display:block; margin-bottom:4px;">確認した内容</label>
+    <div class="review-reason-chips" id="nashi-reason-chips">
+      <button type="button" class="review-reason-chip" data-val="本人確認済み（申請しない）">✅ 本人確認済み（申請しない）</button>
+      <button type="button" class="review-reason-chip" data-val="その他">✏️ その他</button>
+    </div>
+  </div>
+  <div class="field" id="nashi-other-field" style="margin-bottom:12px; display:none;">
+    <label style="font-size:12px; color:var(--dim); display:block; margin-bottom:4px;">理由（自由記述）</label>
+    <input type="text" id="nashi-other-text" style="width:100%; font-family:var(--body); font-size:13px; padding:7px 8px; border:1px solid var(--line); border-radius:6px; background:var(--field); color:var(--ink);">
+  </div>
+  <div class="ask-btns">
+    <button type="button" class="ask-cancel" id="nashi-cancel">キャンセル</button>
+    <button type="button" class="ask-ok" id="nashi-ok">確認済みにする</button>
   </div>
 </div>
 
@@ -3126,6 +3148,91 @@
       });
   }
 
+  // 2026-12-22新設：「申請なし◯◯」の確認済み理由モーダル（チップ式）。理由文字列かnull（キャンセル）
+  function askNashiReason_(msg){
+    var backdrop = document.getElementById('nashi-backdrop');
+    var modal = document.getElementById('nashi-modal');
+    var okBtn = document.getElementById('nashi-ok');
+    var cancelBtn = document.getElementById('nashi-cancel');
+    var chipEls = Array.prototype.slice.call(document.querySelectorAll('#nashi-reason-chips .review-reason-chip'));
+    var otherField = document.getElementById('nashi-other-field');
+    var otherInput = document.getElementById('nashi-other-text');
+    document.getElementById('nashi-msg').textContent = msg;
+    var selectedVal = null;
+    otherInput.value = '';
+    function sync(){
+      chipEls.forEach(function(c){ c.classList.toggle('active', c.dataset.val === selectedVal); });
+      otherField.style.display = (selectedVal === 'その他') ? '' : 'none';
+    }
+    sync();
+    chipEls.forEach(function(c){ c.onclick = function(){ selectedVal = c.dataset.val; sync(); }; });
+    return new Promise(function(resolve){
+      function cleanup(result){
+        backdrop.classList.remove('open');
+        modal.classList.remove('open');
+        modal.setAttribute('aria-hidden', 'true');
+        okBtn.removeEventListener('click', onOk);
+        cancelBtn.removeEventListener('click', onCancel);
+        backdrop.removeEventListener('click', onCancel);
+        document.removeEventListener('keydown', onKeydown);
+        chipEls.forEach(function(c){ c.onclick = null; });
+        resolve(result);
+      }
+      function onOk(){
+        if (!selectedVal) { showToast('確認した内容を選んでください。', true); return; }
+        if (selectedVal === 'その他') {
+          var t = otherInput.value.trim();
+          cleanup(t ? ('その他：' + t) : 'その他');
+        } else {
+          cleanup(selectedVal);
+        }
+      }
+      function onCancel(){ cleanup(null); }
+      function onKeydown(e){ if (e.key === 'Escape') cleanup(null); }
+      okBtn.addEventListener('click', onOk);
+      cancelBtn.addEventListener('click', onCancel);
+      backdrop.addEventListener('click', onCancel);
+      document.addEventListener('keydown', onKeydown);
+      backdrop.classList.add('open');
+      modal.classList.add('open');
+      modal.setAttribute('aria-hidden', 'false');
+    });
+  }
+
+  // 2026-12-22新設：ホーム画面「申請なし◯◯」を確認済みにして一覧から消す（全種別共通）。
+  // 楽観的UI（先に画面から消し、失敗時だけ元に戻す）。打刻確認シートは次回の再生成から
+  // 「本人確認済（◯◯申請なし）」表示に変わる
+  async function doConfirmNashi(r){
+    if (isPastYearView) { showToast('過去の年度は閲覧専用です。', true); return; }
+    var reason = await askNashiReason_(r.dateStr + 'の' + r.name + 'さん「' + r.content + '」を確認済みにします。確認した内容を選んでください。');
+    if (!reason) return;
+    function apply_(val){
+      if (!homeData || !homeData.nashi) return;
+      [homeData.nashi.current, homeData.nashi.prev].forEach(function(list){
+        (list || []).forEach(function(x){
+          if (x.email === r.email && x.dateStr === r.dateStr && x.kind === r.kind) x.resolved = val;
+        });
+      });
+      renderHomeAll_();
+    }
+    var before = r.resolved;
+    apply_('済');
+    showToast('確認済みにしました：' + r.name + '（' + r.dateStr + '）');
+    fetch(GAS_URL, {
+      method: 'POST',
+      body: JSON.stringify({ action: 'confirmNashi', token: idToken, email: r.email, dateStr: r.dateStr, kind: r.kind, reason: reason })
+    })
+      .then(function(res){ return res.json(); })
+      .then(function(data){
+        if (!data.success) { apply_(before); showToast(data.message || '処理に失敗しました。', true); return; }
+        loadHomeSummary(true);
+      })
+      .catch(function(){
+        apply_(before);
+        showToast('通信エラーが発生しました。', true);
+      });
+  }
+
   // 2026-11-16新設：ホーム画面「対応が必要な一覧」の「申請なし◯◯」のうち、申請の有無では
   // 自動解消しない仕様のもの（全休申請ありなのに出勤、等）を手動で消す。doMarkShuseiResolvedと
   // 同じ考え方（打刻ログの備考欄自体は変更せず、表示上のフラグだけを立てる）
@@ -4519,7 +4626,11 @@
         // 2026-11-16新設：「全休申請ありなのに出勤」等、申請の有無では自動解消しない仕様の
         // ものだけ「対応済みにする」ボタンを出す（logIdが無い「無申請（打刻なし）」は
         // 対応する打刻ログ行が無いため対象外。既存の自動解消の仕組みに任せる）
-        resolve : r.logId ? function(){ doMarkNashiResolved(r.logId, r.name, r.dateStr); } : null,
+        // 2026-12-22変更：全種別（遅刻・早退・中抜け・休日出勤・残業・全休・無申請）を
+        // 「確認済みにする」で消せるようにした（理由チップ付き）。email/kindが無い古い応答は従来通り
+        resolve : (r.email && r.kind) ? function(){ doConfirmNashi(r); }
+                  : (r.logId ? function(){ doMarkNashiResolved(r.logId, r.name, r.dateStr); } : null),
+        resolveLabel : (r.email && r.kind) ? '確認済みにする' : '対応済みにする',
       });
     });
     // 2026-11-17新設：承認待ち（approve）はdata.pendingを1件ずつ見てreview（要確認）との
@@ -4664,7 +4775,7 @@
         var rbtn = document.createElement('button');
         rbtn.type = 'button';
         rbtn.className = 'feedrow-resolve';
-        rbtn.textContent = '対応済みにする';
+        rbtn.textContent = it.resolveLabel || '対応済みにする';
         rbtn.title = '実態を確認済みで、今後この一覧に表示させたくない場合に押してください';
         rbtn.addEventListener('click', function(ev){ ev.stopPropagation(); it.resolve(); });
         row.appendChild(rbtn);
