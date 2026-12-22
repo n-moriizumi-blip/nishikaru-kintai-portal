@@ -4091,25 +4091,27 @@
   document.getElementById('fg-label').addEventListener('change', function(e){ gState.label = e.target.value; loadGesshuList(); });
   document.getElementById('gesshu-refresh').addEventListener('click', function(){ loadGesshuList(); });
 
-  var kyuyoSaving = false;
+  // 2026-12-22変更：ホワイトボード記入済みマーク（doSetWhiteboardDone）と同じ楽観的UIに変更。
+  // 従来はPOSTの往復（verifyGoogleToken_の外部通信＋GAS Web App特有のオーバーヘッドを含む）が
+  // 終わるまでボタンを無効化して待たせていたため「反応が悪い」と指摘された。次の状態を
+  // クライアント側で確定して送るため、連続クリックしても最終状態は不定にならない
   document.getElementById('gesshu-tbody').addEventListener('click', function(e){
-    var btn = e.target.closest('.kyuyobtn'); if (!btn || kyuyoSaving) return;
+    var btn = e.target.closest('.kyuyobtn'); if (!btn) return;
     if (isPastYearView) { showToast('過去の年度は閲覧専用です。', true); return; }
     var email = btn.dataset.email;
     var newDone = btn.dataset.done !== '1';
-    kyuyoSaving = true; btn.disabled = true;
+    var prevText = btn.textContent, prevDone = btn.dataset.done;
+    btn.textContent = newDone ? '✓' : '□';
+    btn.dataset.done = newDone ? '1' : '0';
     fetch(GAS_URL, {
       method: 'POST',
       body: JSON.stringify({ action: 'updateKyuyoJimanFlag', token: idToken, label: gState.label, email: email, done: newDone })
     })
       .then(function(res){ return res.json(); })
       .then(function(data){
-        kyuyoSaving = false; btn.disabled = false;
-        if (!data.success) { showToast(data.message || '更新に失敗しました。', true); return; }
-        btn.textContent = newDone ? '✓' : '□';
-        btn.dataset.done = newDone ? '1' : '0';
+        if (!data.success) { btn.textContent = prevText; btn.dataset.done = prevDone; showToast(data.message || '更新に失敗しました。', true); }
       })
-      .catch(function(){ kyuyoSaving = false; btn.disabled = false; showToast('通信エラーが発生しました。', true); });
+      .catch(function(){ btn.textContent = prevText; btn.dataset.done = prevDone; showToast('通信エラーが発生しました。', true); });
   });
 
   // quiet=true：イベント駆動の自動更新（日次バッチ・「過去の期間を再計算」後だけ、
