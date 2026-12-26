@@ -4590,7 +4590,10 @@
         items.push({
           category: 'review', name: r.name,
           detail  : r.shinsei + '（対象日 ' + r.taishouDate + '）で要確認：' + reviewDetail,
-          meta    : elapsedLabel_(r.appDateTime),
+          // 2026-12-26変更：申請日時からの経過ではなく対象日からの経過にする（要確認は「ズレが
+          // 起きてから何日か」が知りたい情報で、申請日からの日数だと実態とずれて見えた。
+          // 同じ画面の「申請なし」と同じ「◯日前」表記にそろえた）
+          meta    : daysAgoLabel_(r.taishouDateEnd || r.taishouDate),
           jump    : function(){ jumpToTab('shinsei', r.name, { needsReviewOnly: true }); },
         });
         return;
