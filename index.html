@@ -788,6 +788,32 @@
     transition:transform .12s;}
   .cal-boardmark[aria-pressed="true"]{border:1.6px solid #2457A6; background:#2457A6; color:#fff;}
   .cal-boardmark:hover{transform:rotate(-8deg) scale(1.1);}
+
+  /* 2026-12-30新設：総務メモ（申請一覧・修正依頼・打刻ログ）。システムが自動で書く備考とは別の、手書き専用の欄。
+     申請一覧・修正依頼は「操作」列のボタン＋行の下の1行（列を増やさない）、打刻ログは右端の列 */
+  :root{ --memo-bg:#FBF3DF; --memo-line:#E6C56F; --memo-deep:#8A5A0E; }
+  .rb.memo-op{color:var(--memo-deep); background:var(--memo-bg); border-color:var(--memo-line);}
+  .rb.memo-op.none{color:var(--dim); background:transparent; border-style:dashed; border-color:var(--line);}
+  .rb.memo-op:hover{border-color:var(--rail-accent); color:var(--ink);}
+  tr.row-memo td{padding:2px 10px 9px; border-top:none; background:transparent;}
+  tr.row-memo .memorow{border-left:3px solid var(--rail-accent); padding-left:12px; max-width:820px;}
+  .memo-chip{display:block; width:100%; text-align:left; font:inherit; color:var(--ink); background:var(--memo-bg); border:1px solid var(--memo-line);
+    border-radius:3px 10px 10px 3px; padding:5px 11px 6px; cursor:pointer;}
+  .memo-chip.ro{cursor:default;}
+  .memo-chip .mt{display:block; font-size:12.5px; line-height:1.55; white-space:pre-wrap; word-break:break-word;}
+  .memo-chip .mb{display:block; font-size:10.5px; color:var(--memo-deep); letter-spacing:.03em; margin-top:1px;}
+  .memo-editor{display:flex; flex-direction:column; gap:6px; background:var(--panel); border:1.5px solid var(--rail-accent); border-radius:3px 10px 10px 3px; padding:8px; max-width:640px;}
+  .memo-editor textarea{font:inherit; font-size:12.5px; border:1px solid var(--line); background:var(--field); border-radius:2px; padding:6px 8px; resize:none; min-height:52px; width:100%; color:var(--ink);}
+  .memo-editor textarea:focus{outline:2px solid var(--rail-accent); background:#fff;}
+  .memo-editor .mf{display:flex; align-items:center; gap:8px; flex-wrap:wrap;}
+  .memo-editor .mh{font-size:11px; color:var(--dim); margin-right:auto;}
+  .memo-editor button{font-family:var(--display); font-weight:900; font-size:12px; border-radius:3px; padding:6px 14px; cursor:pointer; border:1px solid var(--line); background:transparent; color:var(--dim);}
+  .memo-editor button.save{background:var(--rail); color:var(--rail-ink); border-color:var(--rail);}
+  .memo-editor button.del{border:0; color:var(--denied); text-decoration:underline; padding-inline:6px;}
+  td.memo-cell{min-width:200px; max-width:300px;}
+  td.memo-cell .memo-chip .mt{white-space:normal;}
+  td.memo-cell .memo-add{font-family:var(--body); font-size:11.5px; color:#9A927E; background:none; border:1px dashed var(--line); border-radius:3px; padding:2px 9px; cursor:pointer; opacity:.55;}
+  tr:hover td.memo-cell .memo-add, td.memo-cell .memo-add:focus-visible{opacity:1; color:var(--memo-deep); background:var(--memo-bg); border-color:var(--memo-line);}
 </style>
 </head>
 <body>
@@ -940,6 +966,11 @@
             <button class="pill" aria-pressed="true" data-val="">すべて</button>
             <button class="pill" aria-pressed="false" data-val="1">要確認のみ</button>
           </div></div>
+        <div class="f"><label>総務メモ</label>
+          <div class="pills" id="f-memo">
+            <button class="pill" aria-pressed="true" data-val="">すべて</button>
+            <button class="pill" aria-pressed="false" data-val="1">ありのみ</button>
+          </div></div>
         <div class="f"><label>&nbsp;</label><button class="refreshbtn" id="refresh">再読み込み</button></div>
       </div>
 
@@ -981,6 +1012,11 @@
             <button class="pill" aria-pressed="true" data-val="">すべて</button>
             <button class="pill" aria-pressed="false" data-val="1">要確認のみ</button>
           </div></div>
+        <div class="f"><label>総務メモ</label>
+          <div class="pills" id="fs-memo">
+            <button class="pill" aria-pressed="true" data-val="">すべて</button>
+            <button class="pill" aria-pressed="false" data-val="1">ありのみ</button>
+          </div></div>
         <div class="f"><label>&nbsp;</label><button class="refreshbtn" id="shusei-refresh">再読み込み</button></div>
       </div>
       <p class="resultcount" id="shusei-resultcount"></p>
@@ -1006,12 +1042,17 @@
           <option>出勤</option><option>退勤</option><option>外出</option><option>帰社</option></select></div>
         <div class="f"><label>日付</label>
           <div class="daterange"><input type="date" id="fd-date-from"><span>〜</span><input type="date" id="fd-date-to"></div></div>
+        <div class="f"><label>総務メモ</label>
+          <div class="pills" id="fd-memo">
+            <button class="pill" aria-pressed="true" data-val="">すべて</button>
+            <button class="pill" aria-pressed="false" data-val="1">ありのみ</button>
+          </div></div>
         <div class="f"><label>&nbsp;</label><button class="refreshbtn" id="dakoku-refresh">再読み込み</button></div>
       </div>
       <p class="resultcount" id="dakoku-resultcount"></p>
       <div class="sheet sheet-flow">
         <table>
-          <thead><tr><th>日時</th><th>氏名</th><th>種別</th><th style="width:140px;">実打刻時刻</th><th style="width:140px;">集計用時刻</th><th>備考</th></tr></thead>
+          <thead><tr><th>日時</th><th>氏名</th><th>種別</th><th style="width:140px;">実打刻時刻</th><th style="width:140px;">集計用時刻</th><th>備考</th><th>総務メモ</th></tr></thead>
           <tbody id="dakoku-tbody"></tbody>
         </table>
         <div class="emptystate" id="dakoku-emptystate" hidden>条件に一致する打刻がありません。</div>
@@ -1254,9 +1295,9 @@
               <thead><tr><th>タブ</th><th class="txtleft">主な用途</th><th>閲覧／編集</th></tr></thead>
               <tbody>
                 <tr><td>🏠 ホーム</td><td class="txtleft">対応が必要な件数・一覧をまとめて確認する入り口</td><td>閲覧</td></tr>
-                <tr><td>📋 申請一覧</td><td class="txtleft">有給・残業・出張などの申請を確認し、承認／仮承認／否認する</td><td>閲覧＋承認操作</td></tr>
-                <tr><td>🛠️ 修正依頼</td><td class="txtleft">打刻ミスの修正依頼を確認し、判定を変更する（承認済にすると打刻ログへの反映を自動で試みる。内容編集はshuusei-app、代理入力から承認済みの依頼も編集可）</td><td>閲覧＋承認操作</td></tr>
-                <tr><td>🕒 打刻ログ</td><td class="txtleft">全社員の生の打刻記録（出勤・退勤・外出・帰社）を検索する</td><td>閲覧専用</td></tr>
+                <tr><td>📋 申請一覧</td><td class="txtleft">有給・残業・出張などの申請を確認し、承認／仮承認／否認する。各行の「＋メモ」で総務メモを書ける</td><td>閲覧＋承認操作＋メモ</td></tr>
+                <tr><td>🛠️ 修正依頼</td><td class="txtleft">打刻ミスの修正依頼を確認し、判定を変更する（承認済にすると打刻ログへの反映を自動で試みる。内容編集はshuusei-app、代理入力から承認済みの依頼も編集可）。各行の「＋メモ」で総務メモも書ける</td><td>閲覧＋承認操作＋メモ</td></tr>
+                <tr><td>🕒 打刻ログ</td><td class="txtleft">全社員の生の打刻記録（出勤・退勤・外出・帰社）を検索する。右端の「総務メモ」列に一言メモを書ける</td><td>閲覧＋メモ</td></tr>
                 <tr><td>📊 36協定</td><td class="txtleft">年間残業累計・36協定の残り・複数月平均などを社員ごとに確認する</td><td>閲覧専用</td></tr>
                 <tr><td>🏖️ 有給管理</td><td class="txtleft">通常有給・積立有給の残日数・消化日数を確認する。新規社員追加直後は今年度付与日数・通常有給残日数・積立有給繰越残の3項目だけ手入力できる</td><td>閲覧＋一部編集</td></tr>
                 <tr><td>🧳 休暇カレンダー</td><td class="txtleft">社員の休み・遅刻・早退・特別休暇等を月間カレンダーで一覧確認する（残業・直行直帰・否認された申請は対象外）。名前をクリックすると申請一覧と同じ詳細・承認操作ができる</td><td>閲覧＋承認操作</td></tr>
@@ -1367,6 +1408,14 @@
               <summary>承認済みの申請の内容（時間帯や種別）を間違えて承認してしまった</summary>
               <div class="guide-faqans"><div>
                 <p>承認済みの行を直接編集しないでください（有給消化の計算が合わなくなります）。いったん「否認」に変更して消化分を自動で戻し、社員に正しい内容で再申請してもらってから、改めて承認してください。</p>
+              </div></div>
+            </details>
+
+            <details class="guide-faqitem">
+              <summary>申請一覧・修正依頼・打刻ログの「総務メモ」は何に使う？「備考」とは違うの？</summary>
+              <div class="guide-faqans"><div>
+                <p>総務・社長・管理者が、その行について手で書き残しておく一言メモです（例：「本人に確認済み」「月次集計の再計算が必要」）。システムが自動で書く打刻ログの備考（「申請なし遅刻」「追加（SHU053）」等）とは別の専用の欄なので、自動処理で書き換わったり消えたりしません。メモは勤怠の計算・集計には一切使われず、社員や勤怠申請アプリには表示されません。</p>
+                <p>申請一覧・修正依頼は、行の右端「操作」の「＋メモ」を押すと、行の下にメモ欄が開きます（打刻ログは右端の「総務メモ」列）。Enterで保存、Escで閉じます。書いた人と日時が自動で付き、上書き保存のみ（履歴は残りません）。メモを消したいときは「消す」を押してください。「総務メモ」の絞り込み（ありのみ）で、メモのある行だけ表示できます。過去年度の表示中は、メモの閲覧のみで編集はできません。</p>
               </div></div>
             </details>
 
@@ -1793,7 +1842,7 @@
     return GAS_URL + '?' + qs;
   }
   var ROWS = [];
-  var state = { id:'', name:'', ykbn:'', dateFrom:'', dateTo:'', status:'', needsReview:false };
+  var state = { id:'', name:'', ykbn:'', dateFrom:'', dateTo:'', status:'', needsReview:false, memoOnly:false };
   var currentId = null;
   var busy = false;
 
@@ -1911,9 +1960,143 @@
   // 返すようになったため、こちらを直接見る（「データベース化」フェーズ1）
   function hasNeedsReview_(r){ return !!r.needsReview; }
 
+  // ── 総務メモ（2026-12-30新設） ──────────────────────────
+  // 申請一覧・修正依頼・打刻ログの各行に、総務・社長・管理者が手で書く一言メモ。システムが自動で書き換える
+  // 備考・理由欄とは別の専用列（バックエンド：saveSoumuMemo）に保存する。計算には一切使わない。
+  // 上書きのみ（履歴なし）。編集中の内容はMEMO_EDITに持ち、定期自動更新で再描画されても消えない
+  var MEMO_EDIT = null; // { kind:'shinsei'|'shusei'|'log', id:'…', text:'…' }
+  var MEMO_KINDS = {
+    shinsei: { rows: function(){ return ROWS; },        idKey: 'appId', draw: function(){ render(); } },
+    shusei:  { rows: function(){ return SHUSEI_ROWS; }, idKey: 'appId', draw: function(){ renderShusei(); } },
+    log:     { rows: function(){ return DAKOKU_ROWS; }, idKey: 'logId', draw: function(){ renderDakoku(); } }
+  };
+  function memoRowOf_(kind, id){
+    var k = MEMO_KINDS[kind]; if (!k) return null;
+    return k.rows().find(function(x){ return x[k.idKey] === id; }) || null;
+  }
+  function memoIdOf_(kind, r){ return r[MEMO_KINDS[kind].idKey]; }
+  function memoEditing_(kind, r){ return !!MEMO_EDIT && MEMO_EDIT.kind === kind && MEMO_EDIT.id === memoIdOf_(kind, r); }
+  function memoAttrs_(kind, r, act){ return ' data-memo="' + act + '" data-kind="' + kind + '" data-id="' + escapeHtml(memoIdOf_(kind, r)) + '"'; }
+  // 「操作」列に並べる小さなボタン（過去年度の表示中は編集できないので出さない）
+  function memoOpBtnHtml_(kind, r){
+    if (isPastYearView) return '';
+    return '<button class="rb memo-op' + (r.soumuMemo ? '' : ' none') + '"' + memoAttrs_(kind, r, 'edit') + '>' + (r.soumuMemo ? 'メモ ✎' : '＋メモ') + '</button>';
+  }
+  function memoChipHtml_(kind, r){
+    var inner = '<span class="mt">' + escapeHtml(r.soumuMemo) + '</span>' + (r.soumuMemoBy ? '<span class="mb">' + escapeHtml(r.soumuMemoBy) + '</span>' : '');
+    if (isPastYearView) return '<div class="memo-chip ro">' + inner + '</div>';
+    return '<button class="memo-chip"' + memoAttrs_(kind, r, 'edit') + ' aria-label="総務メモを編集">' + inner + '</button>';
+  }
+  function memoEditorHtml_(kind, r){
+    return '<div class="memo-editor"><textarea class="memo-ta" maxlength="200" data-kind="' + kind + '" data-id="' + escapeHtml(memoIdOf_(kind, r)) +
+      '" placeholder="例：本人に確認済み／月次集計の再計算が必要">' + escapeHtml(MEMO_EDIT.text) + '</textarea>' +
+      '<div class="mf"><span class="mh">Enterで保存・Escで閉じる（200文字まで）</span>' +
+      (r.soumuMemo ? '<button class="del"' + memoAttrs_(kind, r, 'del') + '>消す</button>' : '') +
+      '<button' + memoAttrs_(kind, r, 'cancel') + '>やめる</button><button class="save"' + memoAttrs_(kind, r, 'save') + '>保存</button></div></div>';
+  }
+  // 申請一覧・修正依頼：メモのある行（編集中を含む）の下に出す1行。nPad＝左の空きセル数、span＝残りの列数
+  function memoSubRow_(kind, r, nPad, span){
+    var editing = memoEditing_(kind, r);
+    if (!r.soumuMemo && !editing) return null;
+    var tr = document.createElement('tr');
+    tr.className = 'row-memo';
+    tr.innerHTML = '<td></td><td colspan="' + span + '"><div class="memorow">' + (editing ? memoEditorHtml_(kind, r) : memoChipHtml_(kind, r)) + '</div></td>';
+    return tr;
+  }
+  // 打刻ログ：右端のセルの中身
+  function memoCellHtml_(kind, r){
+    if (memoEditing_(kind, r)) return memoEditorHtml_(kind, r);
+    if (r.soumuMemo) return memoChipHtml_(kind, r);
+    if (isPastYearView) return '';
+    return '<button class="memo-add"' + memoAttrs_(kind, r, 'edit') + '>＋ メモ</button>';
+  }
+  // 描画のあと、編集中の入力欄に（再描画のたびに）カーソルを戻す
+  function memoAfterRender_(){
+    if (!MEMO_EDIT) return;
+    var tas = document.querySelectorAll('.memo-ta[data-kind="' + MEMO_EDIT.kind + '"]');
+    for (var i = 0; i < tas.length; i++){
+      if (tas[i].dataset.id === MEMO_EDIT.id && tas[i].offsetParent !== null){
+        if (document.activeElement !== tas[i]){ tas[i].focus(); tas[i].setSelectionRange(tas[i].value.length, tas[i].value.length); }
+        return;
+      }
+    }
+  }
+  function memoSave_(kind, id, rawText){
+    var r = memoRowOf_(kind, id); if (!r) return;
+    var text = String(rawText || '').replace(/\s*\n\s*/g, ' ').trim();
+    if (text.length > 200){ showToast('メモは200文字以内で入力してください。', true); return; }
+    MEMO_EDIT = null;
+    if (text === (r.soumuMemo || '')){ MEMO_KINDS[kind].draw(); return; }
+    var prev = { m: r.soumuMemo || '', b: r.soumuMemoBy || '' };
+    r.soumuMemo = text; r.soumuMemoBy = text ? '保存中…' : '';
+    MEMO_KINDS[kind].draw();
+    var revert = function(msg){
+      var rr = memoRowOf_(kind, id);
+      if (rr){ rr.soumuMemo = prev.m; rr.soumuMemoBy = prev.b; }
+      MEMO_KINDS[kind].draw();
+      showToast(msg, true);
+    };
+    fetch(GAS_URL, { method: 'POST', body: JSON.stringify({ action: 'saveSoumuMemo', token: idToken, kind: kind, id: id, memo: text }) })
+      .then(function(res){ return res.json(); })
+      .then(function(data){
+        if (!data.success){ revert(data.message || 'メモの保存に失敗しました。'); return; }
+        var rr = memoRowOf_(kind, id);
+        if (rr){ rr.soumuMemo = data.memo || ''; rr.soumuMemoBy = data.memoBy || ''; }
+        MEMO_KINDS[kind].draw();
+      })
+      .catch(function(){ revert('通信エラーが発生しました。メモは保存されていません。'); });
+  }
+  // 各一覧のtbodyにキャプチャ段階でつなぐ（行クリックで詳細が開く既存の動きより先に処理し、止める）
+  function memoClick_(e){
+    var inMemo = e.target.closest('.row-memo, td.memo-cell');
+    var b = e.target.closest('[data-memo]');
+    if (!b && !inMemo) return;
+    e.stopPropagation();
+    if (!b) return;
+    var kind = b.dataset.kind, id = b.dataset.id, act = b.dataset.memo, r = memoRowOf_(kind, id); if (!r) return;
+    if (act === 'edit'){
+      var prevKind = MEMO_EDIT && MEMO_EDIT.kind;
+      MEMO_EDIT = { kind: kind, id: id, text: r.soumuMemo || '' };
+      MEMO_KINDS[kind].draw();
+      if (prevKind && prevKind !== kind) MEMO_KINDS[prevKind].draw();
+    } else if (act === 'cancel'){
+      MEMO_EDIT = null; MEMO_KINDS[kind].draw();
+    } else if (act === 'del'){
+      memoSave_(kind, id, '');
+    } else if (act === 'save'){
+      var ta = b.closest('.memo-editor').querySelector('textarea');
+      memoSave_(kind, id, ta ? ta.value : '');
+    }
+  }
+  function memoKey_(e){
+    var ta = e.target; if (!ta || !ta.classList || !ta.classList.contains('memo-ta')) return;
+    e.stopPropagation();
+    if (e.key === 'Enter' && !e.shiftKey && !e.isComposing){ e.preventDefault(); memoSave_(ta.dataset.kind, ta.dataset.id, ta.value); }
+    else if (e.key === 'Escape'){ var k = ta.dataset.kind; MEMO_EDIT = null; MEMO_KINDS[k].draw(); }
+  }
+  function memoInput_(e){
+    var ta = e.target; if (!ta || !ta.classList || !ta.classList.contains('memo-ta')) return;
+    if (MEMO_EDIT && MEMO_EDIT.kind === ta.dataset.kind && MEMO_EDIT.id === ta.dataset.id) MEMO_EDIT.text = ta.value;
+  }
+  ['tbody', 'shusei-tbody', 'dakoku-tbody'].forEach(function(tid){
+    var el = document.getElementById(tid);
+    el.addEventListener('click', memoClick_, true);
+    el.addEventListener('keydown', memoKey_, true);
+    el.addEventListener('input', memoInput_, true);
+  });
+  // 一覧の「総務メモ」絞り込み（すべて／ありのみ）
+  function bindMemoFilter_(pillsId, st, draw){
+    document.getElementById(pillsId).addEventListener('click', function(e){
+      var btn = e.target.closest('.pill'); if (!btn) return;
+      document.querySelectorAll('#' + pillsId + ' .pill').forEach(function(b){ b.setAttribute('aria-pressed', 'false'); });
+      btn.setAttribute('aria-pressed', 'true'); st.memoOnly = !!btn.dataset.val; draw();
+    });
+  }
+
   function matches(r){
     if (state.status && r.status !== state.status) return false;
     if (state.needsReview && !hasNeedsReview_(r)) return false;
+    if (state.memoOnly && !r.soumuMemo) return false;
     if (state.id && r.appId !== state.id) return false;
     if (state.name && r.name !== state.name) return false;
     if (state.ykbn && r.yukyuKbn !== state.ykbn) return false;
@@ -1981,7 +2164,7 @@
       tr.className = 'row-' + st[0];
       var btns = actionsFor(r.status, 'row').map(function(a){
         return '<button class="rb ' + a[0] + '" data-act="' + a[1] + '" data-id="' + escapeHtml(r.appId) + '">' + a[2] + '</button>';
-      }).join('');
+      }).join('') + memoOpBtnHtml_('shinsei', r);
       // 2026-11-26新設：一括承認の対象（承認待・仮承認）だけチェックボックスを出す
       var bulkable = isBulkable_(r.status);
       if (bulkable) { tr.dataset.name = r.name; tr.dataset.detail = (r.yukyuKbn || '') + '・' + r.detail; }
@@ -1997,6 +2180,7 @@
         '<td>' + buildNeedsReviewBadge_(r) + '</td>' +
         '<td><div class="rowbtns">' + btns + '</div></td>';
       tbody.appendChild(tr);
+      var memoTr = memoSubRow_('shinsei', r, 1, 9); if (memoTr) tbody.appendChild(memoTr);
       // 2026-12-09新設：直近2ヶ月以内に内容変更があった申請は、行の下に簡潔な1行で表示する
       // （クリックすると行と同じドロワーが開く。既存のtbody click委譲〈tr.dataset.id〉に
       // そのまま乗せるため、新しいイベントリスナーは追加していない）
@@ -2013,6 +2197,7 @@
     document.getElementById('emptystate').hidden = filtered.length > 0;
     document.getElementById('resultcount').textContent = filtered.length + ' 件（全' + ROWS.length + '件中）';
     updateBulkBar_('shinsei');
+    memoAfterRender_();
   }
 
   document.getElementById('f-id').addEventListener('change', function(e){ state.id = e.target.value; render(); });
@@ -2035,6 +2220,7 @@
     document.querySelectorAll('#f-needsreview .pill').forEach(function(b){ b.setAttribute('aria-pressed','false'); });
     btn.setAttribute('aria-pressed','true'); state.needsReview = !!btn.dataset.val; render();
   });
+  bindMemoFilter_('f-memo', state, function(){ render(); });
   document.getElementById('refresh').addEventListener('click', function(){ loadShinseiList(); });
 
   // 2026-12-09新設：ドロワーの「変更履歴」セクション（申請一覧・修正依頼の両方で共用）。
@@ -2404,6 +2590,7 @@
       document.getElementById('f-date-to').value = '';
       document.querySelectorAll('#f-status .pill').forEach(function(b){ b.setAttribute('aria-pressed', b.dataset.status === '' ? 'true' : 'false'); });
       document.querySelectorAll('#f-needsreview .pill').forEach(function(b){ b.setAttribute('aria-pressed', b.dataset.val === '' ? 'true' : 'false'); });
+      state.memoOnly = false; document.querySelectorAll('#f-memo .pill').forEach(function(b){ b.setAttribute('aria-pressed', b.dataset.val === '' ? 'true' : 'false'); });
       if (ROWS.length) { populateFilterDropdowns(); render(); }
     } else if (tab === 'shusei') {
       sState.name = ''; sState.content = ''; sState.dateFrom = ''; sState.dateTo = ''; sState.status = ''; sState.unresolved = false;
@@ -2412,12 +2599,14 @@
       document.getElementById('fs-date-to').value = '';
       document.querySelectorAll('#fs-status .pill').forEach(function(b){ b.setAttribute('aria-pressed', b.dataset.status === '' ? 'true' : 'false'); });
       document.querySelectorAll('#fs-unresolved .pill').forEach(function(b){ b.setAttribute('aria-pressed', b.dataset.val === '' ? 'true' : 'false'); });
+      sState.memoOnly = false; document.querySelectorAll('#fs-memo .pill').forEach(function(b){ b.setAttribute('aria-pressed', b.dataset.val === '' ? 'true' : 'false'); });
       if (SHUSEI_ROWS.length) { populateShuseiDropdown(); renderShusei(); }
     } else if (tab === 'dakoku') {
       dState.name = ''; dState.type = ''; dState.dateFrom = ''; dState.dateTo = '';
       document.getElementById('fd-type').value = '';
       document.getElementById('fd-date-from').value = '';
       document.getElementById('fd-date-to').value = '';
+      dState.memoOnly = false; document.querySelectorAll('#fd-memo .pill').forEach(function(b){ b.setAttribute('aria-pressed', b.dataset.val === '' ? 'true' : 'false'); });
       if (DAKOKU_ROWS.length) { populateDakokuDropdown(); renderDakoku(); }
     } else if (tab === 'shuukei') {
       zState.name = '';
@@ -2749,11 +2938,12 @@
 
   // ── 打刻ログ（簡易検索。打刻確認シートの月次異常表示を置き換えるものではない） ──
   var DAKOKU_ROWS = [];
-  var dState = { name:'', type:'', dateFrom:'', dateTo:'' };
+  var dState = { name:'', type:'', dateFrom:'', dateTo:'', memoOnly:false };
 
   function dMatches(r){
     if (dState.name && r.name !== dState.name) return false;
     if (dState.type && r.dakokuType !== dState.type) return false;
+    if (dState.memoOnly && !r.soumuMemo) return false;
     if (dState.dateFrom || dState.dateTo) {
       var d = normDate(r.dakokuDateTime).slice(0, 8); // 日時文字列の先頭8桁（日付部分）だけ見る
       if (dState.dateFrom && d < normDate(dState.dateFrom)) return false;
@@ -2796,11 +2986,14 @@
         '<td>' + escapeHtml(r.dakokuType) + '</td>' +
         '<td class="mono">' + escapeHtml(r.jissaiTime || '—') + jissaiNoteHtml + '</td>' +
         '<td class="mono">' + escapeHtml(r.shuukeiTime || '—') + '</td>' +
-        '<td>' + escapeHtml(r.biko || '') + '</td>';
+        '<td>' + escapeHtml(r.biko || '') + '</td>' +
+        '<td class="memo-cell">' + memoCellHtml_('log', r) + '</td>';
+      if (r.soumuMemo) tr.classList.add('has-memo');
       tbody.appendChild(tr);
     });
     document.getElementById('dakoku-emptystate').hidden = filtered.length > 0;
     document.getElementById('dakoku-resultcount').textContent = filtered.length + ' 件（全' + DAKOKU_ROWS.length + '件中）';
+    memoAfterRender_();
   }
 
   document.getElementById('fd-name').addEventListener('change', function(e){ dState.name = e.target.value; renderDakoku(); });
@@ -2812,6 +3005,7 @@
     renderDakoku();
   });
   document.getElementById('fd-date-to').addEventListener('change', function(e){ dState.dateTo = e.target.value; renderDakoku(); });
+  bindMemoFilter_('fd-memo', dState, function(){ renderDakoku(); });
   document.getElementById('dakoku-refresh').addEventListener('click', function(){ loadDakokuList(); });
 
   // quiet=true：60秒おきの裏側の定期自動更新から呼ばれる（打刻は日中ずっと発生するため）
@@ -2830,7 +3024,7 @@
 
   // ── 修正依頼（申請一覧と同じ承認/否認/差し戻しの仕組み） ──
   var SHUSEI_ROWS = [];
-  var sState = { name:'', content:'', dateFrom:'', dateTo:'', status:'', unresolved:false };
+  var sState = { name:'', content:'', dateFrom:'', dateTo:'', status:'', unresolved:false, memoOnly:false };
   var sCurrentId = null;
 
   function buildShuseiDetail(r){ return r.content + (r.addType ? '（' + r.addType + '）' : ''); }
@@ -2856,6 +3050,7 @@
   function sMatches(r){
     if (sState.status && r.status !== sState.status) return false;
     if (sState.unresolved && !isUnresolved_(r)) return false;
+    if (sState.memoOnly && !r.soumuMemo) return false;
     if (sState.content && r.content !== sState.content) return false;
     if (sState.name && r.name !== sState.name) return false;
     if (sState.dateFrom || sState.dateTo) {
@@ -2903,7 +3098,7 @@
       tr.className = 'row-' + st[0];
       var btns = actionsFor(r.status, 'row').map(function(a){
         return '<button class="rb ' + a[0] + '" data-act="' + a[1] + '" data-id="' + escapeHtml(r.appId) + '">' + a[2] + '</button>';
-      }).join('');
+      }).join('') + memoOpBtnHtml_('shusei', r);
       var bulkable = isBulkable_(r.status);
       if (bulkable) { tr.dataset.name = r.name; tr.dataset.detail = buildShuseiDetail(r); }
       tr.innerHTML =
@@ -2917,6 +3112,7 @@
         '<td>' + buildAutoResultBadge_(r) + '</td>' +
         '<td><div class="rowbtns">' + btns + '</div></td>';
       tbody.appendChild(tr);
+      var memoTr = memoSubRow_('shusei', r, 1, 8); if (memoTr) tbody.appendChild(memoTr);
       // 2026-12-09新設：申請一覧と同じ、直近2ヶ月以内の内容変更の簡潔表示
       if (r.recentChange) {
         var chTr = document.createElement('tr');
@@ -2931,6 +3127,7 @@
     document.getElementById('shusei-emptystate').hidden = filtered.length > 0;
     document.getElementById('shusei-resultcount').textContent = filtered.length + ' 件（全' + SHUSEI_ROWS.length + '件中）';
     updateBulkBar_('shusei');
+    memoAfterRender_();
   }
 
   // ── 一括承認（2026-11-26新設） ──────────────────────────
@@ -3065,6 +3262,7 @@
     document.querySelectorAll('#fs-unresolved .pill').forEach(function(b){ b.setAttribute('aria-pressed','false'); });
     btn.setAttribute('aria-pressed','true'); sState.unresolved = !!btn.dataset.val; renderShusei();
   });
+  bindMemoFilter_('fs-memo', sState, function(){ renderShusei(); });
   document.getElementById('shusei-refresh').addEventListener('click', function(){ loadShuuseiList(); });
 
   var sDrawer = document.getElementById('s-drawer'), sBackdrop = document.getElementById('s-backdrop');
