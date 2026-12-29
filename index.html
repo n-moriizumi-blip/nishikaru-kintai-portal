@@ -792,7 +792,7 @@
   /* 2026-12-30新設：総務メモ（申請一覧・修正依頼・打刻ログ）。システムが自動で書く備考とは別の、手書き専用の欄。
      申請一覧・修正依頼は「操作」列のボタン＋行の下の1行（列を増やさない）、打刻ログは右端の列 */
   :root{ --memo-bg:#FBF3DF; --memo-line:#E6C56F; --memo-deep:#8A5A0E; }
-  .rb.memo-op{color:var(--memo-deep); background:var(--memo-bg); border-color:var(--memo-line);}
+  .rb.memo-op{white-space:nowrap; flex-shrink:0; color:var(--memo-deep); background:var(--memo-bg); border-color:var(--memo-line);}
   .rb.memo-op.none{color:var(--dim); background:transparent; border-style:dashed; border-color:var(--line);}
   .rb.memo-op:hover{border-color:var(--rail-accent); color:var(--ink);}
   tr.row-memo td{padding:2px 10px 9px; border-top:none; background:transparent;}
